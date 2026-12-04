@@ -27,7 +27,9 @@ export async function loadBookings(userId,role,hidden=false){
  const items=(result.items||[]).map(b=>({...b,vehicle:vehicles[b.vehicle_id]||null,passenger:passengers[b.passenger_user_id]||null}))
  if(role==='OWNER'||role==='PASSENGER')return items
  // The Driver list needs each booking's trip record (assignment and trip ids). Bound concurrency.
- const details=new Array(items.length);let next=0
- await Promise.all(Array.from({length:Math.min(4,items.length)},async()=>{while(next<items.length){const i=next++;details[i]=await api('/bookings/'+items[i].id)}}))
- return details.filter(b=>b.trip?.driver_user_id===userId)
+ // Ticket seats on a departure this Driver drives are listed for boarding, but they are not private-hire trips and the Driver cannot open them here.
+ const trips=items.filter(b=>b.booking_type!=='TICKET_HIRE'),details=new Array(trips.length);let next=0
+ await Promise.all(Array.from({length:Math.min(4,trips.length)},async()=>{while(next<trips.length){const i=next++;details[i]=await api('/bookings/'+trips[i].id).catch(()=>null)}}))
+ // A booking this Driver cannot open (for example a Passenger's Ticket on the vehicle they usually drive) is skipped; it must never blank the whole page.
+ return details.filter(b=>b&&b.trip?.driver_user_id===userId)
 }

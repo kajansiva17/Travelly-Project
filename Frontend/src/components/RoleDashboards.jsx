@@ -132,7 +132,7 @@ export function DriverDashboard(){
 
 export function AdminDashboard(){
  const summary=useAdminSummary(),sd=summary.data,lkr=v=>Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
- const {user}=useWorkspace(),roles=useWorkspaceData(()=>api('/admin/role-requests?status=PENDING&page=1&page_size=4'),[]),vehicles=useWorkspaceData(()=>api('/admin/vehicles?verification_status=SUBMITTED&page=1&page_size=4'),[]),alerts=useWorkspaceData(()=>api('/admin/road-alerts'),[]),recent=useWorkspaceData(()=>api('/admin/workflow/bookings?page=1&page_size=4'),[]),first=(user.display_name||user.full_name).trim().split(/\s+/)[0],hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Colombo',hour:'numeric',hourCycle:'h23'}).format(new Date())),greeting=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'
+ const {user}=useWorkspace(),roles=useWorkspaceData(()=>api('/admin/role-requests?status=PENDING&page=1&page_size=4'),[]),vehicles=useWorkspaceData(()=>api('/admin/vehicles?verification_status=SUBMITTED&page=1&page_size=4'),[]),alerts=useWorkspaceData(()=>api('/admin/road-alerts'),[]),recent=useWorkspaceData(()=>api('/admin/workflow/bookings'),[]),first=(user.display_name||user.full_name).trim().split(/\s+/)[0],hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Colombo',hour:'numeric',hourCycle:'h23'}).format(new Date())),greeting=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'
  const rows=useDashRows(),limit=rows>3?2:1,count=r=>r.loading?'?':r.error?'Unavailable':r.data?.total??r.data?.items?.length??0
  const apps=(roles.data?.items||[]).slice(0,limit),subs=(vehicles.data?.items||[]).slice(0,limit),liveAlerts=(alerts.data?.items||[]).filter(a=>['UNCONFIRMED','ACTIVE','VERIFIED'].includes(a.status)),shownAlerts=liveAlerts.slice(0,limit),shownBookings=(recent.data?.items||[]).slice(0,limit)
  return <DashPage title={`${t(greeting)}, ${first}`} subtitle={t("Welcome to your Travelly Command Centre. Here's what's happening with your platform today.")}
@@ -175,7 +175,7 @@ export function OwnerOperations(){
  const {user}=useWorkspace(),[tab,setTab]=useState(0),[openId,setOpenId]=useState(null)
  const operations=useWorkspaceData(async()=>{
   const listed=await api('/bookings'),items=listed.items||[],details=new Array(items.length);let next=0
-  await Promise.all(Array.from({length:Math.min(4,items.length)},async()=>{while(next<items.length){const index=next++;details[index]=await api('/bookings/'+items[index].id)}}))
+  await Promise.all(Array.from({length:Math.min(4,items.length)},async()=>{while(next<items.length){const index=next++;details[index]=await api('/bookings/'+items[index].id).catch(()=>null)}}))
   return details.filter(Boolean).filter(booking=>booking.owner_user_id===user.id||booking.trip?.driver_user_id===user.id)
  },[user.id])
  const fleet=useWorkspaceData(()=>api('/owners/me/vehicles?page=1&page_size=100'),[user.id])

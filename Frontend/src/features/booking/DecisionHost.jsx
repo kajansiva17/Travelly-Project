@@ -36,7 +36,7 @@ export default function DecisionHost({ enabled }) {
       let asked = []
       if (role === 'DRIVER' && user?.id) {
         // The list does not carry the trip, so each open booking is read (a few at a time) to find assignments that wait for this Driver.
-        const driving = await api('/bookings?as=driver', { cache: 'no-store' }), open = (driving?.items || []).filter(pendingBooking), found = []
+        const driving = await api('/bookings?as=driver', { cache: 'no-store' }), open = (driving?.items || []).filter(b => pendingBooking(b) && b.booking_type !== 'TICKET_HIRE'), found = []
         let next = 0
         await Promise.all(Array.from({ length: Math.min(4, open.length) }, async () => {
           while (next < open.length) {
