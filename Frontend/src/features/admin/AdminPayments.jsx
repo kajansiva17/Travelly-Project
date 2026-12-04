@@ -48,9 +48,10 @@ function SettleRow({row,tab,selectable,checked,onToggle}){
   return <article className="tk-row">
     {selectable&&<label className="ap-check"><input type="checkbox" checked={checked} onChange={()=>onToggle(row.id)} aria-label={t('Select {value0}',{value0:refText(row)})}/></label>}
     <div className="tk-row-main"><strong>{refText(row)} · {money(cur,row.amount)}</strong>
-      <span>{row.payment_reference} · {when(tab==='settled'?row.owner_paid_at||row.captured_at:row.owner_payable_at||row.captured_at||row.created_at)}{row.commission_amount?` · ${t('Commission')} ${money(cur,row.commission_amount)}`:''}</span></div>
+      <span>{row.payment_reference} · {when(tab==='settled'?row.owner_paid_at||row.captured_at:row.owner_payable_at||row.captured_at||row.created_at)}{row.commission_amount?` · ${t('Commission')} ${money(cur,row.commission_amount)}`:''}{tab==='commission_due'&&row.commission_claim_reference?` · ${t('Owner says paid')}: ${row.commission_claim_reference} (${when(row.commission_claimed_at)})`:''}</span></div>
     <div className="tk-row-actions">{tab==='payable'&&<strong className="tk-line" title={t('The amount the payout will use')}>{t('Payable')} {money(cur,row.payable_amount)}</strong>}
       {tab==='commission_due'&&<strong className="tk-line">{t('Commission')} {money(cur,row.commission_amount)}</strong>}
+      {tab==='commission_due'&&row.commission_claim_reference&&<Chip tone="info">{t('Owner says paid')}</Chip>}
       <Chip tone={tab==='needs_review'?'info':tone}>{tab==='needs_review'?t('Refund waiting'):state}</Chip></div></article>
 }
 
@@ -65,8 +66,10 @@ function OwnerSettlement({owner,onChanged}){
   const size=Math.max(2,useRowCount(96)),paged=usePaged(rows,size)
   const chosen=rows.filter(r=>selected.has(r.id)),total=sum(chosen,pay?'payable_amount':'commission_amount'),cur=owner.currency||rows[0]?.currency
   const pick=code=>{setSection(code);setSelected(new Set());setMode(null);setMessage('');setErrors({});setReference('')}
-  const toggle=id=>{setSelected(c=>{const n=new Set(c);n.has(id)?n.delete(id):n.add(id);return n});setMode(null)}
-  const toggleAll=()=>{setSelected(c=>c.size===rows.length?new Set():new Set(rows.map(r=>r.id)));setMode(null)}
+  // Commission the Owner says they paid: copy their bank reference into the box (the Admin can still change it) after checking the bank.
+  const prefill=picked=>{if(!pay&&!reference.trim()){const claimed=picked.find(r=>r.commission_claim_reference);if(claimed)setReference(claimed.commission_claim_reference)}}
+  const toggle=id=>{setSelected(c=>{const n=new Set(c);n.has(id)?n.delete(id):n.add(id);return n});prefill(rows.filter(r=>r.id===id));setMode(null)}
+  const toggleAll=()=>{setSelected(c=>c.size===rows.length?new Set():new Set(rows.map(r=>r.id)));if(selected.size!==rows.length)prefill(rows);setMode(null)}
   async function send(){
     const ids=[...selected].sort(),text=reference.trim()
     // One idempotency key per press. A retry after a lost answer reuses it, so the same payout is never recorded twice.
@@ -122,7 +125,7 @@ function OwnerSettlement({owner,onChanged}){
       :<div className="tk-bar ap-record">
         {pay&&showTick&&<Checkbox checked={settleCommission} onChange={e=>{setSettleCommission(e.target.checked);setMode(null)}}>{t('Take commission out of this payout')}</Checkbox>}
         <button type="button" className="ui-button ui-button-secondary" onClick={toggleAll}>{selected.size===rows.length?t('Clear selection'):t('Select all')}</button>
-        <div className="ap-reference"><Field label={pay?'Bank reference':'Reference'} help={pay?'The reference of the bank transfer you made.':'For example a cash deposit or transfer reference.'}><input name={pay?'bank_reference':'reference'} maxLength="120" value={reference} onChange={e=>{setReference(e.target.value);setMode(null)}}/></Field></div>
+        <div className="ap-reference"><Field label={pay?'Bank reference':'Reference'} help={pay?'The reference of the bank transfer you made.':'The reference the Owner gave. Check it against your bank statement before you confirm.'}><input name={pay?'bank_reference':'reference'} maxLength="120" value={reference} onChange={e=>{setReference(e.target.value);setMode(null)}}/></Field></div>
         <button type="button" className="ui-button ui-button-primary" disabled={!selected.size||!reference.trim()} onClick={()=>{setMessage('');setMode('confirm')}}>{pay?t('Record payout'):t('Record commission')}{selected.size?` · ${money(cur,total)}`:''}</button></div>)}
     <div className="flow-actions">{paged.pages>1?paged.pager:<span/>}<span/></div>
   </div></RateErrors.Provider>

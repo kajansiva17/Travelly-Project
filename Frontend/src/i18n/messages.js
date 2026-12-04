@@ -2801,6 +2801,15 @@ const rows = [
   ["Decline","மறுக்கவும்","ප්‍රතික්ෂේප කරන්න"],
   ["This trip changed. Please open it to review.","இந்தப் பயணம் மாறியுள்ளது. திறந்து பார்க்கவும்.","මෙම ගමන වෙනස් වී ඇත. කරුණාකර විවෘත කර බලන්න."],
   ["Ask a Driver to send you a request with your reference, or invite one.","ஓட்டுநரிடம் உங்கள் குறிப்பு எண்ணுடன் கோரிக்கை அனுப்பச் சொல்லுங்கள், அல்லது ஒருவரை அழையுங்கள்.","රියදුරෙකුට ඔබේ යොමුව සමඟ ඉල්ලීමක් යවන ලෙස කියන්න, නැතහොත් එක් අයෙකුට ආරාධනා කරන්න."],
+  ["Owner says paid", "உரிமையாளர் செலுத்தியதாகக் கூறுகிறார்", "හිමිකරු ගෙවූ බව පවසයි"],
+  ["Sent. Travelly will confirm when the money arrives.", "அனுப்பப்பட்டது. பணம் வந்ததும் Travelly உறுதிப்படுத்தும்.", "යවා ඇත. මුදල් ලැබුණු පසු Travelly තහවුරු කරයි."],
+  ["I paid my commission", "நான் என் கமிஷனைச் செலுத்தினேன்", "මම මගේ කොමිස් ගෙවා ඇත"],
+  ["Pay Travelly by bank transfer, then tell us the bank reference. Travelly checks the money arrived and confirms.", "Travelly-க்கு வங்கிப் பரிமாற்றம் மூலம் செலுத்துங்கள், பின்னர் வங்கிக் குறிப்பு எண்ணைச் சொல்லுங்கள். பணம் வந்ததை Travelly சரிபார்த்து உறுதிப்படுத்தும்.", "Travelly වෙත බැංකු මාරුවක් මගින් ගෙවා, ඉන්පසු බැංකු යොමුව අපට කියන්න. මුදල් ලැබුණාදැයි Travelly පරීක්ෂා කර තහවුරු කරයි."],
+  ["You told Travelly", "நீங்கள் Travelly-க்குத் தெரிவித்தது", "ඔබ Travelly වෙත දැන්වූ දේ"],
+  ["Waiting for Travelly to confirm", "Travelly உறுதிப்படுத்துவதற்காகக் காத்திருக்கிறது", "Travelly තහවුරු කරන තෙක් බලා සිටී"],
+  ["I paid", "நான் செலுத்தினேன்", "මම ගෙවා ඇත"],
+  ["The reference of the bank transfer you made to Travelly.", "நீங்கள் Travelly-க்குச் செய்த வங்கிப் பரிமாற்றத்தின் குறிப்பு எண்.", "ඔබ Travelly වෙත කළ බැංකු මාරුවේ යොමුව."],
+  ["The reference the Owner gave. Check it against your bank statement before you confirm.", "உரிமையாளர் தந்த குறிப்பு எண். உறுதிப்படுத்தும் முன் உங்கள் வங்கி அறிக்கையுடன் சரிபாருங்கள்.", "හිමිකරු ලබා දුන් යොමුව. තහවුරු කිරීමට පෙර ඔබේ බැංකු ප්‍රකාශය සමඟ පරීක්ෂා කරන්න."],
 ]
 
 export const messages = { ...landing, ...generated, ...trips, ...Object.fromEntries(rows.map(([en, ta, si]) => [en, { ta, si }])) }

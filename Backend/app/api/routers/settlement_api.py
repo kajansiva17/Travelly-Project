@@ -63,6 +63,11 @@ class CommissionReceipt(Strict):
     idempotency_key: str = Field(min_length=8, max_length=40, pattern=r'^[A-Za-z0-9_-]+$')
 
 
+class CommissionClaim(Strict):
+    payment_ids: list[UUID] = Field(min_length=1, max_length=200)
+    reference: str = Field(min_length=1, max_length=200)
+
+
 def money(value):
     return format(value if value is not None else ZERO, '.2f')
 
@@ -81,7 +86,9 @@ def row_out(p, booking=None):
             'captured_at': p.captured_at.isoformat() if p.captured_at else None,
             'owner_payable_at': p.owner_payable_at.isoformat() if p.owner_payable_at else None,
             'owner_paid_at': p.owner_paid_at.isoformat() if p.owner_paid_at else None,
-            'provider_reference': p.provider_reference, 'version': p.version}
+            'provider_reference': p.provider_reference, 'version': p.version,
+            'commission_claim_reference': p.commission_claim_reference,
+            'commission_claimed_at': p.commission_claimed_at.isoformat() if p.commission_claimed_at else None}
 
 
 def captured_id(p):
@@ -274,6 +281,28 @@ def record_commission(owner_id: UUID, body: CommissionReceipt, request: Request,
                                        new_version=None, full_reason=f'Commission received {body.reference} for {len(payments)} payment(s).',
                                        previous_decision_evidence={'payments': [str(p.id) for p in payments]},
                                        trace_id=request.state.trace_id)
+    return {'payments': [row_out(p) for p in payments], 'total': money(amount)}
+
+
+@router.post('/owners/me/commission-claims')
+def claim_commission(body: CommissionClaim, user=Depends(current), db: Session = Depends(get_db)):
+    """The Owner says they paid the commission and gives the bank reference. Nothing is settled here: the payments stay
+    COMMISSION_DUE until an Admin confirms the money arrived (commission-receipts). A second claim replaces the reference."""
+    require_role(db, user, 'OWNER')
+    ids = list(dict.fromkeys(body.payment_ids))
+    payments = locked_payments(db, user.id, ids, 'COMMISSION_DUE')
+    moment = datetime.now(timezone.utc)
+    for p in payments:
+        p.commission_claim_reference = body.reference
+        p.commission_claimed_at = moment
+        touch(p); p.updated_by = user.id
+    amount = sum((p.commission_amount or ZERO for p in payments), ZERO)
+    admins = db.scalars(select(UserRole.user_id).where(UserRole.role_code == 'ADMIN').distinct()).all()
+    for admin_id in admins:
+        db.add(Notification(recipient_user_id=admin_id, notification_type='PAYMENT', channel='IN_APP', title='Owner says commission is paid',
+                            body=f'{user.display_name or user.full_name} says they paid {money(amount)} LKR commission for {len(payments)} payment(s). Bank reference: {body.reference}. Check your bank, then confirm it in Payments.',
+                            action_required=True, action_payload={}, status='QUEUED'))
+    db.commit()
     return {'payments': [row_out(p) for p in payments], 'total': money(amount)}
 
 

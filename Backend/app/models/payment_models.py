@@ -36,6 +36,8 @@ payments_table = Table('payments', Base.metadata,
     Column('owner_paid_at', DateTime(timezone=True), nullable=True),
     Column('failure_code', String(100), nullable=True),
     Column('failure_message', Text, nullable=True),
+    Column('commission_claim_reference', String(200), nullable=True),
+    Column('commission_claimed_at', DateTime(timezone=True), nullable=True),
 )
 
 

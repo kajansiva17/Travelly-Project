@@ -75,6 +75,33 @@ def test_cash_commission_is_owed_then_recorded_as_received(client, completed):
     assert payout.status_code == 409  # cash is never paid out: the Owner already holds it
 
 
+def test_owner_says_commission_is_paid_and_admin_confirms(client, completed):
+    accept_cash(client, completed)
+    with client.app.state.sessions() as db:
+        service = db.get(ServiceType, completed.ctx.service_id)
+        service.settings = {**service.settings, 'commission_percent': '10.00'}
+        db.commit()
+    first = cash(client, completed, completed.ctx.passenger, passenger=True).json()
+    cash(client, completed, completed.ctx.owner, passenger=False)
+    boss = make_admin(client)
+    owner_id = completed.booking['owner_user_id']
+    claim_url = '/api/v1/owners/me/commission-claims'
+    assert client.post(claim_url, headers=bearer(completed.ctx.passenger), json={'payment_ids': [first['id']], 'reference': 'X'}).status_code == 403
+    claimed = client.post(claim_url, headers=bearer(completed.ctx.owner), json={'payment_ids': [first['id']], 'reference': 'BOC-COMM-77'})
+    assert claimed.status_code == 200, claimed.text
+    row = claimed.json()['payments'][0]
+    assert row['commission_claim_reference'] == 'BOC-COMM-77' and row['commission_claimed_at'] and row['owner_settlement_status'] == 'COMMISSION_DUE'
+    mine = next(i for i in api(client, boss, 'get', '/admin/owner-settlements').json()['items'] if i['owner_user_id'] == owner_id)
+    assert mine['commission_due'][0]['commission_claim_reference'] == 'BOC-COMM-77' and mine['commission_due_amount'] != '0.00'
+    with client.app.state.sessions() as db:
+        assert db.scalar(select(Notification.id).where(Notification.title == 'Owner says commission is paid'))
+    got = api(client, boss, 'post', f'/admin/owner-settlements/{owner_id}/commission-receipts',
+              {'payment_ids': [first['id']], 'reference': 'BOC-COMM-77', 'idempotency_key': uuid4().hex})
+    assert got.status_code == 200 and got.json()['payments'][0]['owner_settlement_status'] == 'COMMISSION_PAID'
+    late = client.post(claim_url, headers=bearer(completed.ctx.owner), json={'payment_ids': [first['id']], 'reference': 'AGAIN'})
+    assert late.status_code == 409 and late.json()['code'] == 'SETTLEMENT_NOT_ALLOWED'
+
+
 def payable_now(client, t):
     """What finishing the departure does to its paid seat payments."""
     with client.app.state.sessions() as db:

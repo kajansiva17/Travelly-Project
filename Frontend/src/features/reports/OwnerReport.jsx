@@ -7,6 +7,7 @@ import {money} from '../passenger/TicketCancel'
 import {formatDate,formatDateTime} from '../../i18n/dateTime.js'
 import {DataTable,MonthPicker,ResultCard,Tiles,usePdf,useReport} from './ReportParts'
 import {isLoss,pdfName,previousMonth,validPeriod} from './reportModel'
+import CommissionClaim from '../settlements/CommissionClaim'
 
 /* Owner → Reports (contract 03RP, first half): GET /owners/me/reports/monthly/{YYYY-MM}. A month picker (default: last month, never past
    this month), the month result, summary tiles and short tables for trips, earnings, maintenance and documents, and Download PDF
@@ -42,6 +43,7 @@ export default function OwnerReport(){
     // 2 earnings
     d&&<div className="rp-pane" key="e">{strip}
       <Tiles items={[{key:'a',label:t('Payable to you'),value:m(d.earnings?.open_balance_today?.payable_to_you)},{key:'b',label:t('Commission due from you'),value:m(d.earnings?.open_balance_today?.commission_due_from_you),tone:Number(d.earnings?.open_balance_today?.commission_due_from_you)>0?'bad':''},{key:'c',label:t('Waiting for refunds'),value:d.earnings?.open_balance_today?.waiting_for_refunds}]}/>
+      {Number(d.earnings?.open_balance_today?.commission_due_from_you)>0&&<CommissionClaim/>}
       <DataTable label={t('Earnings')} empty={empty} rows={d.earnings?.items} columns={[
         {key:'date',label:t('Date'),top:true,render:r=>day(r.date)},{key:'amount',label:t('Amount'),top:true,render:r=>m(r.amount)},{key:'booking',label:t('Booking')},{key:'method',label:t('Method')},{key:'type',label:t('Type')},
         {key:'commission',label:t('Commission'),render:r=>m(r.commission)},{key:'refunded',label:t('Refunded'),render:r=>m(r.refunded)},{key:'owner_net',label:t('Owner net'),render:r=>m(r.owner_net)},{key:'status',label:t('Status')}]}/>
