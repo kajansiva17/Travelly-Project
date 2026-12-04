@@ -25,7 +25,7 @@ export function usePhone(){
 
 export function PhoneTop({tab,onTab,onSearch,hashtag,onClearTag,single}){
   return <div className="rl-tt-top">
-    {single?<PlainLink className="rl-tt-icon" to="/reels" aria-label={t('Back')}><Icon name="chevron" size={22}/></PlainLink>:<span className="rl-tt-icon is-empty" aria-hidden="true"/>}
+    {single?<Link className="rl-tt-icon" to="/reels" aria-label={t('Back')}><Icon name="chevron" size={22}/></Link>:<span className="rl-tt-icon is-empty" aria-hidden="true"/>}
     <div className="rl-tt-tabs" role="tablist" aria-label={t('Travel Reels')}>
       <button type="button" role="tab" aria-selected={tab==='FOLLOWING'} className={tab==='FOLLOWING'?'is-on':''} onClick={()=>onTab('FOLLOWING')}>{t('Following')}</button>
       <button type="button" role="tab" aria-selected={tab===''} className={tab===''?'is-on':''} onClick={()=>onTab('')}>{t('For you')}</button>

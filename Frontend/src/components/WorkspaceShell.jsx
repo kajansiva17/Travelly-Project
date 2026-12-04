@@ -82,6 +82,12 @@ export default function WorkspaceShell({role:fixedRole}){
   api('/notifications/read-all',{method:'POST',body:'{}'}).catch(()=>api('/notifications/unread-count').then(result=>setUnreadCount(Number(result.unread_count)||0)).catch(()=>{}))
  }
  if(!signedIn)return <Navigate to={journeyLink('/login',role)} replace/>
+ // A Driver, Owner or Admin never lands in the Passenger workspace by accident (logo, old links, the Back button): the same Passenger page opens inside their own workspace.
+ const ownWorkspace=!fixedRole&&role==='PASSENGER'&&!new URLSearchParams(location.search).has('workspace')&&location.pathname!=='/account'&&!access.loading&&access.user?['ADMIN','OWNER','DRIVER'].find(code=>allowed.includes(code)):null
+ if(ownWorkspace){
+  const moved=travelPath(ownWorkspace,location.pathname),sameHome=location.pathname==='/dashboard'||moved===location.pathname
+  return <Navigate to={sameHome?workspaceRoles[ownWorkspace].home:moved+location.search+location.hash} replace/>
+ }
  const sidebar=mobile=><AppSidebar role={role} info={info} authorized={authorized} pathname={location.pathname} search={location.search} mobile={mobile} busy={busy} onSignOut={signOut} logoutError={logoutError} onClose={()=>dialog.current?.close()}/>
  const updateProfile=user=>setAccess(current=>({...current,user}))
  const value={role,updateProfile,user:access.user,roles:access.roles,allowed,refreshAccess,openSidebar,sidebarTrigger:trigger,signOut,busy}
