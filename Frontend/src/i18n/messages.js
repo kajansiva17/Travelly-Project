@@ -2812,7 +2812,10 @@ const rows = [
   ["The reference the Owner gave. Check it against your bank statement before you confirm.", "உரிமையாளர் தந்த குறிப்பு எண். உறுதிப்படுத்தும் முன் உங்கள் வங்கி அறிக்கையுடன் சரிபாருங்கள்.", "හිමිකරු ලබා දුන් යොමුව. තහවුරු කිරීමට පෙර ඔබේ බැංකු ප්‍රකාශය සමඟ පරීක්ෂා කරන්න."],
   ["Paid to Owners (before commission taken out)","உரிமையாளர்களுக்குச் செலுத்தியது (கமிஷன் கழிக்கும் முன்)","හිමිකරුවන්ට ගෙවා ඇත (කොමිස් අඩු කිරීමට පෙර)"],
   ["Commission settled","தீர்க்கப்பட்ட கமிஷன்","පියවූ කොමිස්"],
-  ["These three amounts are your balance today, not only this month.","இந்த மூன்று தொகைகளும் இன்றைய உங்கள் இருப்பு, இந்த மாதம் மட்டும் அல்ல.","මෙම මුදල් තුන අද දිනට ඔබේ ශේෂය, මෙම මාසය පමණක් නොවේ."]
+  ["These three amounts are your balance today, not only this month.","இந்த மூன்று தொகைகளும் இன்றைய உங்கள் இருப்பு, இந்த மாதம் மட்டும் அல்ல.","මෙම මුදල් තුන අද දිනට ඔබේ ශේෂය, මෙම මාසය පමණක් නොවේ."],
+  ["Travelly is tracking your trip","Travelly உங்கள் பயணத்தைக் கண்காணிக்கிறது","Travelly ඔබේ ගමන අනුගමනය කරයි"],
+  ["Your vehicle location is shared while you are online.","நீங்கள் ஆன்லைனில் இருக்கும்போது உங்கள் வாகன இருப்பிடம் பகிரப்படும்.","ඔබ ඔන්ලයින් ඇති විට ඔබේ වාහනයේ ස්ථානය බෙදා ගැනේ."],
+  ["Location is blocked. Allow location for Travelly in your phone settings, then try again.","இருப்பிடம் தடுக்கப்பட்டுள்ளது. உங்கள் தொலைபேசி அமைப்புகளில் Travelly க்கு இருப்பிடத்தை அனுமதித்து மீண்டும் முயற்சிக்கவும்.","ස්ථානය අවහිර කර ඇත. ඔබේ දුරකථන සැකසුම්වල Travelly සඳහා ස්ථානය ඉඩ දී නැවත උත්සාහ කරන්න."]
 ]
 
 export const messages = { ...landing, ...generated, ...trips, ...Object.fromEntries(rows.map(([en, ta, si]) => [en, { ta, si }])) }

@@ -53,6 +53,7 @@ from app.api.routers.driver_payment_api import router as driver_payment_router
 from app.api.routers.live_vehicle_api import router as live_vehicle_router
 from app.api.routers.ride_now_api import router as ride_now_router
 from app.api.routers.saved_place_api import router as saved_place_router
+from app.api.routers.device_token_api import router as device_token_router
 from app.api.routers.support_api import router as support_router
 from app.api.routers.owner_expense_api import router as owner_expense_router
 from app.api.routers.trip_review_api import router as trip_review_router
@@ -283,6 +284,7 @@ def create_app(settings=None, engine=None, store=None):
     app.include_router(live_vehicle_router)
     app.include_router(ride_now_router)
     app.include_router(saved_place_router)
+    app.include_router(device_token_router)
     app.include_router(support_router)
     app.include_router(owner_expense_router)
     app.include_router(trip_review_router)

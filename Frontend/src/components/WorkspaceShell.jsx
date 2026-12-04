@@ -11,6 +11,7 @@ import {journeyLink} from '../features/auth/onboardingJourney'
 import {StateCard} from '../features/booking/flow/FlowParts'
 import {NOTIFICATION_POLL_MS} from '../features/notifications/unread.js'
 import LiveLocationSender from '../features/live/LiveLocationSender'
+import PushRegistrar from '../features/live/PushRegistrar'
 import IncomingRides from '../features/live/IncomingRides'
 import ChatHost from '../features/trips/ChatHost'
 import DecisionHost from '../features/booking/DecisionHost'
@@ -96,6 +97,7 @@ export default function WorkspaceShell({role:fixedRole}){
  return <WorkspaceContext.Provider value={value}>
   <div className="workspace-shell" data-workspace={role.toLowerCase()} style={{'--workspace-nav-count':workspaceMenu(role).length+(role==='OWNER'?0:2)+(role==='PASSENGER'?0:1)}} ref={shell}>
    <LiveLocationSender enabled={Boolean(access.user)&&authorized&&(allowed.includes('OWNER')||allowed.includes('DRIVER'))}/>
+   <PushRegistrar enabled={Boolean(access.user)&&authorized&&(allowed.includes('OWNER')||allowed.includes('DRIVER'))}/>
    <IncomingRides role={role}/>
    <ChatHost enabled={Boolean(access.user)&&authorized}/>
    <DecisionHost enabled={Boolean(access.user)&&authorized}/>

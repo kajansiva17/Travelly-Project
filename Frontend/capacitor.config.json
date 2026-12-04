@@ -1,0 +1,6 @@
+{
+  "appId": "lk.travelly.app",
+  "appName": "Travelly",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" }
+}
