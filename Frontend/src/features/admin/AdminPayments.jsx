@@ -20,7 +20,7 @@ import {codeEnglish,codeLabel} from '../../i18n/codeLabels.js'
 const SETTLEMENT={OWNER_PAYABLE:['info','Payable'],OWNER_PAID:['success','Paid out'],COMMISSION_DUE:['danger','Commission due'],COMMISSION_PAID:['success','Commission paid']}
 const TYPES={PAYMENT:'Payment',FULL_REFUND:'Full refund',PARTIAL_REFUND:'Partial refund',OWNER_PAYOUT:'Owner payout'}
 const typeFilters=[['','All transactions'],['PAYMENT','Payments'],['REFUND','Refunds'],['OWNER_PAYOUT','Owner payouts']]
-const TOTALS=[['collected_online','Collected online'],['collected_cash','Collected in cash'],['refunded','Refunded'],['refunds_waiting','Refunds waiting'],['commission_earned','Commission earned'],['owner_payable','Payable to Owners'],['owner_paid','Paid to Owners'],['commission_due_from_owners','Commission due from Owners']]
+const TOTALS=[['collected_online','Collected online'],['collected_cash','Collected in cash'],['refunded','Refunded'],['refunds_waiting','Refunds waiting'],['commission_earned','Commission earned'],['owner_payable','Payable to Owners'],['owner_paid','Paid to Owners (before commission taken out)'],['commission_settled','Commission settled'],['commission_due_from_owners','Commission due from Owners']]
 const when=value=>value?formatDateTime(value):'—'
 const label=code=>t(TYPES[code]||codeEnglish(code))
 const settlementChip=code=>SETTLEMENT[code]?[SETTLEMENT[code][0],t(SETTLEMENT[code][1])]:['muted',code?codeLabel(code):'']

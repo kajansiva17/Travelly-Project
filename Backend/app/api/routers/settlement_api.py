@@ -138,6 +138,7 @@ def admin_payments(user=Depends(admin), db: Session = Depends(get_db)):
         'owner_payable': money(sum((payable_share(db, p) for p in db.scalars(select(Payment).where(
             Payment.owner_settlement_status == 'OWNER_PAYABLE'))), ZERO)),
         'owner_paid': money(total(db, Payment.transaction_type == 'OWNER_PAYOUT', Payment.status == 'PAID')),
+        'commission_settled': money(total(db, Payment.owner_settlement_status == 'COMMISSION_PAID', column=Payment.commission_amount)),
         'commission_due_from_owners': money(total(db, Payment.owner_settlement_status == 'COMMISSION_DUE', column=Payment.commission_amount))}}
 
 

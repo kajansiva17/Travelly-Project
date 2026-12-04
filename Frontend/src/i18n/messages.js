@@ -2810,6 +2810,9 @@ const rows = [
   ["I paid", "நான் செலுத்தினேன்", "මම ගෙවා ඇත"],
   ["The reference of the bank transfer you made to Travelly.", "நீங்கள் Travelly-க்குச் செய்த வங்கிப் பரிமாற்றத்தின் குறிப்பு எண்.", "ඔබ Travelly වෙත කළ බැංකු මාරුවේ යොමුව."],
   ["The reference the Owner gave. Check it against your bank statement before you confirm.", "உரிமையாளர் தந்த குறிப்பு எண். உறுதிப்படுத்தும் முன் உங்கள் வங்கி அறிக்கையுடன் சரிபாருங்கள்.", "හිමිකරු ලබා දුන් යොමුව. තහවුරු කිරීමට පෙර ඔබේ බැංකු ප්‍රකාශය සමඟ පරීක්ෂා කරන්න."],
+  ["Paid to Owners (before commission taken out)","உரிமையாளர்களுக்குச் செலுத்தியது (கமிஷன் கழிக்கும் முன்)","හිමිකරුවන්ට ගෙවා ඇත (කොමිස් අඩු කිරීමට පෙර)"],
+  ["Commission settled","தீர்க்கப்பட்ட கமிஷன்","පියවූ කොමිස්"],
+  ["These three amounts are your balance today, not only this month.","இந்த மூன்று தொகைகளும் இன்றைய உங்கள் இருப்பு, இந்த மாதம் மட்டும் அல்ல.","මෙම මුදල් තුන අද දිනට ඔබේ ශේෂය, මෙම මාසය පමණක් නොවේ."]
 ]
 
 export const messages = { ...landing, ...generated, ...trips, ...Object.fromEntries(rows.map(([en, ta, si]) => [en, { ta, si }])) }
