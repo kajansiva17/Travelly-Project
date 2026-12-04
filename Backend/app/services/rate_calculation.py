@@ -11,7 +11,11 @@ def calculate(rule: RateRule, trip: ExampleTrip):
 
     def line(code, label, quantity, rate, credit=False):
         value = quantity * rate
-        lines.append({'code': code, 'label': label, 'quantity': str(quantity), 'rate': str(rate), 'amount': str(value), 'kind': 'CREDIT' if credit else 'CHARGE'})
+        # str(Decimal('0E-10')) is scientific notation; the booking screens print these strings, so show plain numbers.
+        def plain(number):
+            text = str(number)
+            return text if 'E' not in text.upper() else ('0' if number == 0 else format(number, 'f'))
+        lines.append({'code': code, 'label': label, 'quantity': plain(quantity), 'rate': plain(rate), 'amount': plain(value), 'kind': 'CREDIT' if credit else 'CHARGE'})
 
     included = rule.included_km
     charged_hour_starts = {}
