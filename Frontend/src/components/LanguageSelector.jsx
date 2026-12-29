@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { languages, setLanguage, t } from '../i18n/language.js'
 import { useLanguage } from '../i18n/useLanguage.js'
+import LangChips from './LangChips'
 
 export default function LanguageSelector() {
   const language = useLanguage()
@@ -15,7 +16,7 @@ export default function LanguageSelector() {
     document.addEventListener('keydown', key)
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', key) }
   }, [open])
-  return <label className="language" ref={box}>
+  return <><label className="language" ref={box}>
     <span aria-hidden="true">◎</span>
     <select aria-label={t('Language')} value={language} onChange={event => setLanguage(event.target.value)}>
       {languages.map(item => <option key={item.code} value={item.code} lang={item.code}>{item.name}</option>)}
@@ -27,5 +28,5 @@ export default function LanguageSelector() {
     {open && <ul className="language-menu" role="listbox" aria-label={t('Language')}>
       {languages.map(item => <li key={item.code} role="none"><button type="button" role="option" lang={item.code} aria-selected={item.code === language} className={item.code === language ? 'is-on' : ''} onClick={() => { setLanguage(item.code); setOpen(false) }}>{item.name}</button></li>)}
     </ul>}
-  </label>
+  </label><LangChips label={t('Language')}/></>
 }

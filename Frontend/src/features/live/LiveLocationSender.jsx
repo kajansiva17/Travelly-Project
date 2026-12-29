@@ -4,6 +4,7 @@ import { api } from '../../services/api'
 import { LIVE_CHANGED, setLive, getLive } from './liveSender'
 import { isNative } from '../../native/platform'
 import { watchNative } from '../../native/backgroundLocation'
+import { askToTurnOnLocation } from '../../native/locationSettings'
 
 const SEND_EVERY_MS = 30000
 const LIST_EVERY_MS = 60000
@@ -51,13 +52,14 @@ export default function LiveLocationSender({ enabled }) {
     const startNative = () => {
       if (nativeStop || nativeStarting) return
       nativeStarting = true
-      watchNative({
+      // When the phone's location is off, Android is asked to switch it on (one tap) before the tracking starts.
+      askToTurnOnLocation().then(() => watchNative({
         title: t('Travelly is tracking your trip'), message: t('Your vehicle location is shared while you are online.'),
         onFix: result => gotFix(result.latitude, result.longitude, result.accuracy),
         onProblem: kind => setLive({ problem: kind === 'denied'
           ? t('Location is blocked. Allow location for Travelly in your phone settings, then try again.')
           : t('Your device could not find its location. Check that location is switched on.') })
-      }).then(stop => { nativeStarting = false; if (alive && sending.length) nativeStop = stop; else stop() })
+      })).then(stop => { nativeStarting = false; if (alive && sending.length) nativeStop = stop; else stop() })
         .catch(() => { nativeStarting = false; setLive({ problem: t('Your device could not find its location. Check that location is switched on.') }) })
     }
     const startWatch = () => {

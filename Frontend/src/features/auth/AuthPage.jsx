@@ -10,7 +10,7 @@ import { registrationPhone } from './registrationPhone'
 import {journeyRole,authJourney,journeyLink,authDestination} from './onboardingJourney'
 import GoogleSignIn from './GoogleSignIn'
 import { emailError, passwordErrors, passwordHint } from './authValidation'
-import { loginDestination } from '../../routes/workspaceRoutes'
+import { loginDestination, eligibleWorkspaces } from '../../routes/workspaceRoutes'
 import {fieldErrorMap} from '../../services/fieldErrors.js'
 import TwoFactorStep from './TwoFactorStep'
 import {isTwoFactor,returnTarget,safeReturnPath,twoFactorBody,welcomeBack} from './loginFlow'
@@ -75,7 +75,10 @@ export default function AuthPage({ signup = false }) {
       let stored=null
       try{stored=sessionStorage.getItem('returnTo');sessionStorage.removeItem('returnTo')}catch{/* Browser storage can be unavailable. */}
       const safeStored=safeReturnPath(stored)
-      const destination = safeStored || returnTarget(location.state) || loginDestination(user, roles.items || [], journey)
+      // A remembered page only counts when this account may open that workspace; an old Owner link must not send a Passenger or Admin to "Workspace access denied".
+      const allowedSpaces = eligibleWorkspaces(user, roles.items || [])
+      const permitted = path => { const space = ['owner', 'driver', 'admin'].find(name => String(path || '').split(/[?#]/)[0].startsWith('/' + name + '/')); return !space || allowedSpaces.includes(space.toUpperCase()) }
+      const destination = [safeStored, returnTarget(location.state)].find(path => path && permitted(path)) || loginDestination(user, roles.items || [], journey)
       setResolvedDestination(destination)
       return destination
     } catch(error) {
@@ -110,7 +113,7 @@ export default function AuthPage({ signup = false }) {
         navigate(journeyLink('/check-email',journey),{replace:true})
       } else {
         const result = await login({identifier:values.identifier,password:values.password,remember_me:remember,...(['OWNER','DRIVER'].includes(journey)?{journey}:{})})
-        if (isTwoFactor(result)) { setTwoFactor({ challenge: result.challenge, expires_in: result.expires_in, identifier: values.identifier, remember }); return }
+        if (isTwoFactor(result)) { setTwoFactor({ challenge: result.challenge, expires_in: result.expires_in, identifier: values.identifier, remember, method: result.method, email_hint: result.email_hint, resend_after: result.resend_after }); return }
         if (result.status === 'verification_required') { setAuthFlow({...getAuthFlow(),journey}); navigate(journeyLink('/check-email',journey), { replace:true }); return }
         // Confirm current identity and membership before entering private UI.
         // Dashboard entry revalidates these reads rather than storing profile
@@ -120,7 +123,9 @@ export default function AuthPage({ signup = false }) {
         navigate(destination,{replace:true});announceWelcomeBack(result)
       }
     } catch(err) {
-      setError(err instanceof TypeError?new Error('We could not reach Travelly. Please try again.'):err)
+      // A wrong email or password is said plainly (without telling which one is wrong, so nobody can probe for accounts).
+      const wrongLogin = !signup && err?.status === 401
+      setError(err instanceof TypeError ? new Error('We could not reach Travelly. Please try again.') : wrongLogin ? new Error('Email or password is incorrect. Check both and try again, or use Forgot password.') : err)
       setFields(fieldErrorMap(err))
     } finally {setPending(false)}
   }
@@ -140,7 +145,7 @@ export default function AuthPage({ signup = false }) {
     submit(event)
   }
   if (signedIn && !pending) return <Navigate to={resolvedDestination || authDestination(journey)} replace/>
-  if (twoFactor) return <AuthLayout variant="login" title={t('Enter your code')} subtitle={t('Two-step verification is on for this account.')}><TwoFactorStep expiresIn={twoFactor.expires_in} onSubmit={submitCode} onBack={() => setTwoFactor(null)} onExpired={err => { setTwoFactor(null); setError(err) }}/></AuthLayout>
+  if (twoFactor) return <AuthLayout variant="login" title={t('Enter your code')} subtitle={t('Two-step verification is on for this account.')}><TwoFactorStep expiresIn={twoFactor.expires_in} method={twoFactor.method} emailHint={twoFactor.email_hint} resendAfter={twoFactor.resend_after} onResend={() => publicAuth('2fa/resend', { challenge: twoFactor.challenge })} onSubmit={submitCode} onBack={() => setTwoFactor(null)} onExpired={err => { setTwoFactor(null); setError(err) }}/></AuthLayout>
   return <AuthLayout variant={signup?'register':'login'} title={signup?t('Create your account'):t('Welcome back')} subtitle={signup?t('Start your journey with Travelly'):t('Log in to continue your journey')}>
       {signup&&compactRegistration&&<div className="registration-progress"><div><span>{t("Step ")}{registerStep}{t(" of 2")}</span><strong>{registerStep===1?t('Your details'):t('Secure your account')}</strong></div><div className="registration-progress-track" role="progressbar" aria-label={t("Registration progress")} aria-valuemin={1} aria-valuemax={2} aria-valuenow={registerStep}><span style={{width:registerStep===1?'50%':'100%'}}/></div></div>}
       {!signup && location.state?.registered && <div className="notice success" role="status"><Icon name="check"/>{t(" Your account is ready. Sign in to continue.")}</div>}<ErrorNotice error={error}/>
@@ -168,7 +173,7 @@ export default function AuthPage({ signup = false }) {
       <GoogleSignIn journey={journey} onResult={async result => {
         if (result.status === 'link_required') { setError(new Error(result.message)); return }
         if(journey==='ADMIN'&&result.status==='completion_required'){setError(new Error('Sign in with your existing approved Admin account. This Google identity has no Travelly account.'));return}
-        if (isTwoFactor(result)) { setTwoFactor({ challenge: result.challenge, expires_in: result.expires_in, identifier: null, remember: false }); return }
+        if (isTwoFactor(result)) { setTwoFactor({ challenge: result.challenge, expires_in: result.expires_in, identifier: null, remember: false, method: result.method, email_hint: result.email_hint, resend_after: result.resend_after }); return }
         setPending(true)
         try {
           acceptAuthResult(result)

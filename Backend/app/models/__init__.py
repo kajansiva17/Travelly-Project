@@ -46,6 +46,8 @@ class User(Base):
     totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     totp_backup_codes: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     totp_last_step: Mapped[int | None] = mapped_column(Integer)
+    # Owner decision 20 Dec 2026: 'EMAIL' (6-digit code by email) or 'TOTP' (authenticator app); only meaningful while totp_enabled_at is set.
+    two_step_method: Mapped[str | None] = mapped_column(String(10))
     deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         UniqueConstraint('public_user_reference', name='uq_users_public_reference'),

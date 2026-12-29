@@ -70,6 +70,9 @@ def current(request: Request, db: Session = Depends(get_db)):
         raise unauthorized()
     if user.email_login_required and not user.email_verified_at:
         raise ApiError(403, 'EMAIL_VERIFICATION_REQUIRED', 'Verify your email before signing in.')
+    if (path.startswith('/api/v1/admin/') and not user.totp_enabled_at and request.app.state.settings.require_admin_two_step
+            and db.scalar(select(UserRole.id).where(UserRole.user_id == user.id, UserRole.role_code == 'ADMIN', UserRole.approval_status == 'APPROVED'))):
+        raise ApiError(403, 'TWO_STEP_REQUIRED', 'Turn on two-step verification in Settings to use the Admin area.')
     return user
 
 

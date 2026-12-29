@@ -17,7 +17,7 @@ from app.core.security import issue_tokens, verify_password
 from app.dependencies.database import get_db
 from app.models import User
 from app.schemas import RequestModel
-from app.services import account_closure, two_factor
+from app.services import account_closure, email_two_step, two_factor
 
 router = APIRouter(prefix='/api/v1', tags=['Account security'])
 logger = logging.getLogger('travelly.audit')
@@ -33,8 +33,11 @@ def second_factor(request, row, code):
     store, settings = request.app.state.store, request.app.state.settings
     lock = 'two-factor:' + str(row.id)
     store.check_lock(lock)
+    if row.two_step_method == 'EMAIL' and email_two_step.matches(request, row, code):
+        store.clear_failures(lock)
+        return lambda: None
     secret = two_factor.unseal(settings, row.totp_secret) if row.totp_secret else None
-    step = two_factor.check(secret, code, row.totp_last_step) if secret else None
+    step = two_factor.check(secret, code, row.totp_last_step) if secret and row.two_step_method != 'EMAIL' else None
     if step is not None:
         store.clear_failures(lock)
         return lambda: setattr(row, 'totp_last_step', step)
@@ -80,8 +83,14 @@ def start_session(request, db, user, remember=False):
 
 
 def challenge_for(request, user, remember=False):
+    if user.two_step_method == 'EMAIL':
+        sent = email_two_step.send_code(request, user)
+        ttl = email_two_step.CODE_MINUTES * 60
+        token = request.app.state.auth_state.issue('login-2fa', {'uid': str(user.id), 'remember': bool(remember)}, ttl=ttl)
+        return {'status': 'two_factor_required', 'method': 'email', 'challenge': token, 'expires_in': ttl, 'email_hint': sent['email_hint'],
+                'resend_after': sent['resend_after'], 'message': 'We emailed a 6-digit code to ' + sent['email_hint'] + '. Enter it here, or use a backup code.'}
     token = request.app.state.auth_state.issue('login-2fa', {'uid': str(user.id), 'remember': bool(remember)}, ttl=CHALLENGE_MINUTES * 60)
-    return {'status': 'two_factor_required', 'challenge': token, 'expires_in': CHALLENGE_MINUTES * 60,
+    return {'status': 'two_factor_required', 'method': 'app', 'challenge': token, 'expires_in': CHALLENGE_MINUTES * 60,
             'message': 'Enter the 6-digit code from your authenticator app, or a backup code.'}
 
 
@@ -102,7 +111,8 @@ class LoginCode(RequestModel):
 
 
 def status_out(row):
-    return {'enabled': row.totp_enabled_at is not None, 'enabled_at': row.totp_enabled_at.isoformat() if row.totp_enabled_at else None,
+    return {'enabled': row.totp_enabled_at is not None, 'method': ((row.two_step_method or 'TOTP').lower() if row.totp_enabled_at else None),
+            'email_hint': email_two_step.hint(row.email), 'enabled_at': row.totp_enabled_at.isoformat() if row.totp_enabled_at else None,
             'backup_codes_left': len(row.totp_backup_codes or []) if row.totp_enabled_at else 0}
 
 
@@ -145,6 +155,35 @@ def two_factor_enable(body: CodeBody, request: Request, user=Depends(current), d
     return {**status_out(row), 'backup_codes': shown, 'message': 'Two-step verification is on. Keep these backup codes safe; each works once and they are not shown again.'}
 
 
+@router.post('/users/me/2fa/email/send')
+def two_factor_email_send(request: Request, user=Depends(current), db: Session = Depends(get_db)):
+    """Email a 6-digit code: to turn email two-step on, or to confirm turning it off, new backup codes or closing the account."""
+    row = locked(db, user.id)
+    if row.totp_enabled_at and row.two_step_method != 'EMAIL':
+        raise ApiError(409, 'TWO_FACTOR_ALREADY_ON', 'Two-step verification with an authenticator app is on. Use its code.')
+    return email_two_step.send_code(request, row)
+
+
+@router.post('/users/me/2fa/email/enable')
+def two_factor_email_enable(body: CodeBody, request: Request, user=Depends(current), db: Session = Depends(get_db)):
+    store = request.app.state.store
+    row = locked(db, user.id)
+    if row.totp_enabled_at:
+        raise ApiError(409, 'TWO_FACTOR_ALREADY_ON', 'Two-step verification is already on.')
+    lock = 'two-factor:' + str(row.id)
+    store.check_lock(lock)
+    if not email_two_step.matches(request, row, body.code):
+        store.failure(lock)
+        raise ApiError(422, 'TWO_FACTOR_CODE_WRONG', 'That code is not correct.', [{'field': 'code', 'message': 'Not correct, expired or already used.'}])
+    store.clear_failures(lock)
+    shown, hashes = two_factor.new_backup_codes(request.app.state.settings)
+    row.totp_secret, row.totp_last_step = None, None
+    row.totp_enabled_at, row.two_step_method, row.totp_backup_codes = datetime.now(timezone.utc), 'EMAIL', hashes
+    touch(row); db.commit()
+    logger.info('two-step (email) on user=%s trace=%s', row.id, request.state.trace_id)
+    return {**status_out(row), 'backup_codes': shown, 'message': 'Two-step verification is on. Keep these backup codes safe; each works once and they are not shown again.'}
+
+
 @router.post('/users/me/2fa/disable')
 def two_factor_disable(body: ConfirmBody, request: Request, user=Depends(current), db: Session = Depends(get_db)):
     row = locked(db, user.id)
@@ -153,7 +192,7 @@ def two_factor_disable(body: ConfirmBody, request: Request, user=Depends(current
     check_password(request, row, body.password)
     used = second_factor(request, row, body.code)
     used()
-    row.totp_secret, row.totp_enabled_at, row.totp_backup_codes, row.totp_last_step = None, None, [], None
+    row.totp_secret, row.totp_enabled_at, row.totp_backup_codes, row.totp_last_step, row.two_step_method = None, None, [], None, None
     touch(row); db.commit()
     logger.info('two-factor off user=%s trace=%s', row.id, request.state.trace_id)
     return status_out(row)
@@ -187,6 +226,20 @@ def sign_in_with_code(body: LoginCode, request: Request, db: Session = Depends(g
     return start_session(request, db, row, data.get('remember', False))
 
 
+class Resend(RequestModel):
+    challenge: str = Field(min_length=30, max_length=100)
+
+
+@router.post('/auth/2fa/resend')
+def resend_login_code(body: Resend, request: Request, db: Session = Depends(get_db)):
+    """Email a fresh code during sign-in (not before 60 seconds have passed)."""
+    data = request.app.state.auth_state.read('login-2fa', body.challenge)
+    row = locked(db, data['uid']) if data else None
+    if row is None or row.account_status not in ('ACTIVE', 'PENDING_VERIFICATION', 'DEACTIVATED') or row.two_step_method != 'EMAIL' or not row.totp_enabled_at:
+        raise ApiError(401, 'TWO_FACTOR_CHALLENGE_EXPIRED', 'This sign-in step expired. Sign in again.')
+    return email_two_step.send_code(request, row)
+
+
 # ----------------------------------------------------------------------------- close the account
 
 class CloseAccount(RequestModel):
@@ -206,7 +259,7 @@ def close(request, db, user, body, delete):
     check_password(request, row, body.password)
     if row.totp_enabled_at:
         if not body.code:
-            raise ApiError(422, 'TWO_FACTOR_CODE_REQUIRED', 'Enter your authenticator code.', [{'field': 'code', 'message': 'Required.'}])
+            raise ApiError(422, 'TWO_FACTOR_CODE_REQUIRED', 'Enter your 6-digit code.', [{'field': 'code', 'message': 'Required.'}])
         used = second_factor(request, row, body.code)
         used()
     found = account_closure.blockers(db, row.id)

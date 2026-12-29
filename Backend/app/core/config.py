@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     public_api_url: str = ''
     # Set REQUIRE_EMAIL_VERIFICATION=false in .env to skip email verification for demos / local testing.
     require_email_verification: bool = True
+    # Owner decision 20 Dec 2026: every Admin must have two-step verification on before the Admin area opens.
+    require_admin_two_step: bool = True
     private_document_root: Path | None = None
     vehicle_photo_root: Path | None = None
     review_audit_root: Path | None = None

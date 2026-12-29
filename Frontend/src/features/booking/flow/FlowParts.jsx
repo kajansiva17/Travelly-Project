@@ -145,6 +145,10 @@ export function FlowBanner({ tone = 'info', icon = 'clock', title, children, asi
   return <div className={`flow-banner flow-banner-${tone}`}><span className="flow-banner-icon"><Icon name={icon} size={30} aria-hidden="true"/></span><div><strong>{title}</strong>{children && <p>{children}</p>}</div>{aside}</div>
 }
 
+/* On a phone every list is one long scroll (no 1 / 2 pages); the paging below is only for tablets and desktops. */
+const phoneScroll = () => typeof window !== 'undefined' && window.innerWidth <= 767
+const ALL_ROWS = 1000
+
 /* How many result cards fit one screen without scrolling (depends on window height). */
 export function useFitCount() {
   const read = () => typeof window === 'undefined' ? [1400, 900] : [window.innerWidth, window.innerHeight]
@@ -153,7 +157,7 @@ export function useFitCount() {
   const [width, height] = size
   /* A compact card is about 205px tall; the header, filters, notice and Back row use about 470px. Two cards per row above 960px wide. */
   const rows = Math.max(1, Math.floor((height - 470) / 205)), columns = width > 960 ? 2 : 1
-  return rows * columns
+  return phoneScroll() ? ALL_ROWS : rows * columns
 }
 
 /* Previous / next page of results, shown in the Back / Next row. */
@@ -203,12 +207,13 @@ export function WizardNav({ w, onNext, extra, nextLabel = 'Next' }) {
 export function useRowCount(rowHeight = 64) {
   const [height, setHeight] = useState(typeof window === 'undefined' ? 900 : window.innerHeight)
   useEffect(() => { const resize = () => setHeight(window.innerHeight); window.addEventListener('resize', resize); return () => window.removeEventListener('resize', resize) }, [])
-  return Math.max(2, Math.floor((height - 340) / rowHeight))
+  return phoneScroll() ? ALL_ROWS : Math.max(2, Math.floor((height - 340) / rowHeight))
 }
 
 /* Pages a list: returns the current slice and a Pager element. */
 export function usePaged(items, size) {
   const [page, setPage] = useState(0)
+  if (phoneScroll()) size = ALL_ROWS
   const pages = Math.max(1, Math.ceil((items || []).length / size)), current = Math.min(page, pages - 1)
   return { slice: (items || []).slice(current * size, (current + 1) * size), pager: <Pager page={current} pages={pages} onPage={setPage}/>, page: current, pages, setPage }
 }
@@ -217,7 +222,7 @@ export function usePaged(items, size) {
 export function useMiddleCount() {
   const [height, setHeight] = useState(typeof window === 'undefined' ? 900 : window.innerHeight)
   useEffect(() => { const resize = () => setHeight(window.innerHeight); window.addEventListener('resize', resize); return () => window.removeEventListener('resize', resize) }, [])
-  return height < 700 ? 2 : height < 850 ? 3 : height < 1000 ? 5 : height < 1200 ? 8 : 12
+  return phoneScroll() ? ALL_ROWS : height < 700 ? 2 : height < 850 ? 3 : height < 1000 ? 5 : height < 1200 ? 8 : 12
 }
 
 /* How many photo thumbnails fit one screen (3 per row). */
@@ -231,5 +236,5 @@ export function usePhotoCount() {
 export function useDocCount() {
   const [height, setHeight] = useState(typeof window === 'undefined' ? 900 : window.innerHeight)
   useEffect(() => { const resize = () => setHeight(window.innerHeight); window.addEventListener('resize', resize); return () => window.removeEventListener('resize', resize) }, [])
-  return height < 700 ? 2 : height < 900 ? 4 : 8
+  return phoneScroll() ? ALL_ROWS : height < 700 ? 2 : height < 900 ? 4 : 8
 }

@@ -1,0 +1,413 @@
+/* App screen for phones and tablets (width up to 1023 px, portrait or landscape): no photo behind the pages and no
+   floating glass card. The page is one white screen and the card fills it, so Travelly feels like an app.
+   Laptops and desktops (1024 px and wider) are not touched. This file is imported last. */
+@media (max-width: 1023px) {
+  html body:has(.workspace-shell[data-workspace]),
+  html body.flow-standalone,
+  html body .workspace-shell[data-workspace] {
+    background: var(--app-body, #e4ecf8) !important;
+    background-image: none !important;
+  }
+  html body .workspace-shell[data-workspace] .workspace-content { background: var(--app-body, #e4ecf8); }
+
+  /* top bar: stays at the top while the page scrolls under it; a clearly deeper blue than the body so bar, body and
+     white cards read as three layers */
+  html body .workspace-shell[data-workspace] .workspace-header {
+    position: sticky !important; top: 0 !important; z-index: 60 !important;
+    background: var(--app-bar, #cddff4) !important;
+    border-bottom: 1px solid #b7cfec;
+  }
+  html body .workspace-shell[data-workspace] .workspace-header .header-inner {
+    background: #dbe8f8 !important;
+    border: 1px solid #c3d7f0;
+    box-shadow: none;
+  }
+
+  /* notch and bottom bar: keep content inside the safe area. The shell must not be its own scroller, or the sticky bar cannot stay. */
+  html body .workspace-shell[data-workspace] {
+    overflow: visible !important;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* the card is the screen: no glass, no shadow, no floating rounded box */
+  html body .flow-page .flow-card.ui-card,
+  html body .flow-page .flow-card {
+    background: #ffffff !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  html body .flow-page { padding-inline: 14px; background: transparent; }
+  html body .flow-page .flow-heading { color: var(--ui-ink, #071645); text-shadow: none; }
+
+  /* small blocks inside keep a clear edge on white */
+  html body .flow-page .ui-card:not(.flow-card) {
+    background: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 1px solid #d6e1f1;
+    box-shadow: 0 1px 2px rgb(7 22 69 / .05);
+  }
+}
+
+/* tablet: keep the white screen readable instead of stretching edge to edge */
+@media (min-width: 768px) and (max-width: 1023px) {
+  html body .flow-page { max-width: 760px; margin-inline: auto; }
+}
+
+/* Phone: the landing footer is one slim row (logo on the left, Help / Terms / Privacy / Contact as small text links
+   on the right), tinted differently from the white cards, instead of a tall block with a big logo and a 2 x 2 grid. */
+@media (max-width: 767px) {
+  html body .lr-page .lr-footer {
+    flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important;
+    gap: 8px !important; min-height: 0 !important; padding: 8px 12px !important;
+    background: #d8e5f6 !important; border-top: 1px solid #c3d6ee;
+  }
+  html body .lr-page .lr-footer .lr-footer-brand { flex: 0 0 112px !important; width: 112px !important; max-width: 112px !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; justify-content: flex-start; overflow: hidden; }
+  html body .lr-page .lr-footer .lr-footer-brand .brand { width: auto !important; min-width: 0 !important; max-width: 100% !important; }
+  html body .lr-page .lr-footer .brand .brand-mark { width: 104px !important; height: auto !important; aspect-ratio: 960 / 171 !important; }
+  html body .lr-page .lr-footer nav { display: flex !important; flex: 1 1 auto; justify-content: flex-end; gap: 10px !important; width: auto !important; }
+  html body .lr-page .lr-footer nav :is(a, button) {
+    display: inline-flex !important; width: auto !important; min-height: 28px !important; padding: 0 !important;
+    background: transparent !important; border: 0 !important; box-shadow: none !important;
+    font-size: 12px !important; font-weight: 600; color: var(--ui-ink, #071645);
+  }
+}
+
+/* Phone: the landing page navbar also stays at the top while the page scrolls, with the same blue as the app navbar. */
+@media (max-width: 767px) {
+  html body .lr-page:not(.lr-bare) .lr-header.site-header.app-navbar {
+    position: fixed !important; top: max(10px, env(safe-area-inset-top, 0px)) !important; z-index: 80 !important;
+    background: #dbe8f8 !important; background-image: none !important; border: 1px solid #c3d7f0 !important;
+    box-shadow: 0 2px 8px rgb(7 22 69 / .10) !important;
+  }
+}
+
+/* Phone, long languages (Tamil, Sinhala): step labels and status banners wrap inside their own space instead of running into
+   the next step or squeezing the title to one letter per line. */
+@media (max-width: 767px) {
+  html body .ui-stepper .ui-step-label { font-size: 11px; line-height: 1.25; max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
+  html[lang="ta"] body .ui-stepper .ui-step-label, html[lang="si"] body .ui-stepper .ui-step-label { font-size: 10px; }
+  html body .ui-stepper .ui-step { padding-inline: 1px; }
+  html body .flow-banner { display: grid !important; grid-template-columns: 52px minmax(0, 1fr); align-items: start !important; column-gap: 10px; row-gap: 8px; }
+  html body .flow-banner > .flow-banner-icon { grid-column: 1; grid-row: 1; }
+  html body .flow-banner > div { grid-column: 2; min-width: 0; }
+  html body .flow-banner > :not(.flow-banner-icon):not(div) { grid-column: 2; justify-self: start; }
+  html body .flow-banner strong, html body .flow-banner p { overflow-wrap: anywhere; }
+}
+@media (max-width: 767px) {
+  html[lang="ta"] body .flow-stepper .ui-stepper .ui-step-label, html[lang="si"] body .flow-stepper .ui-stepper .ui-step-label { font-size: 10px !important; line-height: 1.3 !important; overflow-wrap: break-word !important; hyphens: none !important; }
+  html body .flow-stepper .ui-stepper .ui-step-label { font-size: 11px !important; }
+}
+
+/* Phone: price and status chip in a booking card wrap onto two lines instead of the chip pushing the price out of its box. */
+@media (max-width: 767px) {
+  html body .bc-side { flex-wrap: wrap !important; align-items: center; gap: 6px 10px; }
+  html body .bc-side .bc-price { flex: 0 0 auto; white-space: nowrap; }
+  html body .bc-side .ui-chip { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; }
+}
+
+/* Public booking pages (lr-bare): the header stays in the page flow (nothing under it) and sticks to the top while scrolling.
+   The wrapper holds only the header, so it is taken out of the box tree for the header to stick across the whole page. */
+@media (max-width: 767px) {
+  html body .lr-page.lr-bare { display: contents !important; }
+  html body .lr-page.lr-bare::before, html body .lr-page.lr-bare::after { display: none !important; }
+  html body .lr-page.lr-bare .lr-header.site-header.app-navbar {
+    position: sticky !important; top: max(10px, env(safe-area-inset-top, 0px)) !important; z-index: 80 !important;
+    background: #dbe8f8 !important; background-image: none !important; border: 1px solid #c3d7f0 !important; box-shadow: 0 2px 8px rgb(7 22 69 / .10) !important;
+  }
+}
+
+/* Phone: sign-in, sign-up and the other account pages also lose the sunset photo; the form is one white card on the app blue. */
+@media (max-width: 767px) {
+  html.auth-boot, html.auth-boot body { background: var(--app-body, #e4ecf8) !important; background-image: none !important; }
+  html body .auth-page { background: var(--app-body, #e4ecf8) !important; background-image: none !important; }
+  html body .auth-page .auth-form-panel {
+    background: #ffffff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    border: 1px solid #d6e1f1 !important; box-shadow: 0 1px 2px rgb(7 22 69 / .05) !important;
+  }
+}
+
+/* Phone footer, long languages: the four links wrap onto a second centred row rather than pushing the page wider. */
+@media (max-width: 767px) {
+  html body .lr-page .lr-footer { flex-wrap: wrap !important; row-gap: 4px !important; max-width: 100vw; box-sizing: border-box; }
+  html body .lr-page .lr-footer nav { flex: 1 1 200px !important; min-width: 0 !important; flex-wrap: wrap !important; row-gap: 2px; justify-content: flex-end; }
+  html[lang="ta"] body .lr-page .lr-footer nav, html[lang="si"] body .lr-page .lr-footer nav { flex-basis: 100% !important; justify-content: center; gap: 4px 14px !important; }
+  html[lang="ta"] body .lr-page .lr-footer .lr-footer-brand, html[lang="si"] body .lr-page .lr-footer .lr-footer-brand { flex: 0 0 100% !important; width: 100% !important; max-width: 100% !important; justify-content: center; }
+}
+@media (max-width: 767px) { html body .lr-page .lr-footer { overflow-x: clip !important; } }
+
+/* Phone: a vehicle card is photo + name on the first rows; the status chips and the buttons then use the full card width, so long
+   Tamil / Sinhala status words are not squeezed beside the photo and broken in the middle of a word. */
+@media (max-width: 767px) {
+  html body .vehicle-rows .vh-card { display: grid !important; grid-template-columns: 88px minmax(0, 1fr) !important; column-gap: 12px !important; row-gap: 8px !important; align-items: start; }
+  html body .vehicle-rows .vh-card .vh-body { display: contents !important; }
+  html body .vehicle-rows .vh-card .bc-thumb { grid-column: 1; grid-row: 1 / span 2; }
+  html body .vehicle-rows .vh-card .vh-name { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: anywhere; align-self: end; }
+  html body .vehicle-rows .vh-card .vh-reg { grid-column: 2; grid-row: 2; min-width: 0; align-self: start; }
+  html body .vehicle-rows .vh-card .vh-chips { grid-column: 1 / -1; grid-row: 3; width: 100% !important; max-width: none !important; flex: none !important; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  html body .vehicle-rows .vh-card .vh-chips .ui-chip { max-width: 100%; white-space: normal; }
+  html body .vehicle-rows .vh-card .vehicle-row-actions { grid-column: 1 / -1; grid-row: 4; width: 100%; }
+}
+
+/* Phone: the "your Travelly reference" card (My drivers) is icon + text on the first row and the Copy button full width below,
+   so the reference code and the explanation get the whole text width instead of a 100 px strip. */
+@media (max-width: 767px) {
+  html body .bc-card.pl-ref { display: grid !important; grid-template-columns: 48px minmax(0, 1fr) !important; column-gap: 12px !important; row-gap: 10px !important; align-items: start; }
+  html body .bc-card.pl-ref .pl-ico { grid-column: 1; grid-row: 1; }
+  html body .bc-card.pl-ref .bc-body { grid-column: 2; grid-row: 1; width: auto !important; min-width: 0; }
+  html body .bc-card.pl-ref .pl-ref-code { overflow-wrap: anywhere; }
+  html body .bc-card.pl-ref > .ui-button { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+}
+
+/* Phone footer, final: brand centred on its own row, the four links never break inside a word and never touch the edge.
+   Tamil uses a tidy 2 x 2 grid; Sinhala and English stay on one row and only move a whole link down if it truly cannot fit. */
+@media (max-width: 767px) {
+  html body .lr-page .lr-footer nav { width: 100% !important; flex: 1 1 100% !important; box-sizing: border-box; padding-inline: 4px; justify-content: center !important; align-items: center; flex-wrap: wrap !important; gap: 6px 14px !important; }
+  html body .lr-page .lr-footer nav :is(a, button) { white-space: nowrap !important; text-align: center; line-height: 1.3; overflow: visible; }
+  html[lang="si"] body .lr-page .lr-footer nav { gap: 6px 12px !important; }
+  html[lang="ta"] body .lr-page .lr-footer nav { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px !important; justify-items: center; }
+  html[lang="ta"] body .lr-page .lr-footer nav :is(a, button) { white-space: normal !important; overflow-wrap: anywhere; }
+}
+
+/* Phone and tablet: the dashboard tiles show their whole text. The wide-screen rules cut text to one line and hide the rest, which on
+   a narrow screen (and in Tamil / Sinhala) made lines run over each other. */
+@media (max-width: 1023px) {
+  html body .dash-page .dash-tile, html body .dash-page .dash-tile-body { overflow: visible !important; height: auto !important; min-height: 0; }
+  html body .dash-page .dash-tile > header { flex-wrap: wrap !important; row-gap: 2px; }
+  html body .dash-page .dash-tile > header h3 { white-space: normal !important; min-width: 0; }
+  html body .dash-page .dash-tile .workspace-note,
+  html body .dash-page .dash-soft { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; white-space: normal !important; height: auto !important; max-height: none !important; line-height: 1.45 !important; overflow-wrap: anywhere; }
+  html body .dash-page :is(.dash-row strong, .dash-row span, .dash-vehicle strong, .dash-stops strong, .dash-stops li > div span, .dash-link span, .dash-facts span, .dash-route, .dash-timeline span, .dash-stat > div > span, .dash-stat strong) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+  html body .dash-page .dash-timeline > div > div, html body .dash-page .dash-stops li > div { flex-wrap: wrap !important; }
+  html body .dash-page .dash-timeline small, html body .dash-page .dash-timeline p { display: block !important; }
+  html body .dash-page .dash-chart-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2em !important; }
+  html body .dash-page .dash-vehicle .status-chips { flex-wrap: wrap !important; white-space: normal !important; overflow: visible !important; }
+  html body .workspace-content :is(h1, h2, h3, h4, p, span, strong, small, label, li, a, button) { overflow-wrap: break-word; }
+}
+
+/* Phone, sign-in and landing menu card: a solid white card (nothing shows through it), one item per row, left aligned. */
+@media (max-width: 767px) {
+  html body .site-header .navigation.open {
+    background: #ffffff !important; background-image: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    border: 1px solid #c3d7f0 !important; border-radius: 18px !important; box-shadow: 0 10px 28px rgb(7 22 69 / .18) !important;
+    display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 0 !important; padding: 6px 14px !important; z-index: 90 !important;
+  }
+  html body .site-header .navigation.open > * {
+    display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 10px; width: 100% !important; min-height: 46px;
+    padding: 8px 2px !important; margin: 0 !important; border: 0 !important; border-left: 0 !important; border-bottom: 1px solid #e3ebf7 !important; border-radius: 0 !important;
+    background: transparent !important; box-shadow: none !important; text-align: left; white-space: normal; overflow-wrap: anywhere;
+  }
+  html body .site-header .navigation.open > *:last-child { border-bottom: 0 !important; }
+  html body .site-header .navigation.open > * + * { border-left: 0 !important; }
+  html body .site-header .navigation.open .language { justify-content: flex-start !important; }
+}
+@media (max-width: 767px) { html body .lr-page .lr-footer nav :is(a, button) { flex: 0 0 auto !important; width: auto !important; max-width: 100%; } html[lang="ta"] body .lr-page .lr-footer nav :is(a, button) { flex: none !important; } }
+
+/* Phone footer, one design for every language: logo centred on its own row, then the four links on ONE row with equal space between
+   them, filling the same width in English, Sinhala and Tamil. Tamil words are longer, so they use a slightly smaller size instead of a 2nd row. */
+@media (max-width: 767px) {
+  html body .lr-page .lr-footer { flex-direction: column !important; flex-wrap: nowrap !important; align-items: stretch !important; justify-content: center !important; gap: 4px !important; padding: 10px 8px 12px !important; }
+  html body .lr-page .lr-footer .lr-footer-brand,
+  html[lang] body .lr-page .lr-footer .lr-footer-brand { flex: none !important; width: 100% !important; max-width: 100% !important; justify-content: center !important; align-items: center; overflow: visible !important; }
+  html body .lr-page .lr-footer .lr-footer-brand .brand { width: auto !important; margin-inline: auto !important; }
+  html body .lr-page .lr-footer .brand .brand-mark { width: 150px !important; }
+  html body .lr-page .lr-footer nav,
+  html[lang] body .lr-page .lr-footer nav { display: flex !important; flex: none !important; flex-wrap: nowrap !important; width: 100% !important; justify-content: space-between !important; align-items: center !important; gap: 6px !important; padding-inline: 6px !important; box-sizing: border-box; }
+  html body .lr-page .lr-footer nav :is(a, button),
+  html[lang] body .lr-page .lr-footer nav :is(a, button) { flex: 0 0 auto !important; width: auto !important; white-space: nowrap !important; font-size: 12px !important; }
+  html[lang="ta"] body .lr-page .lr-footer nav :is(a, button) { font-size: 11px !important; }
+}
+@media (max-width: 340px) { html[lang="ta"] body .lr-page .lr-footer nav :is(a, button) { font-size: 10px !important; } html body .lr-page .lr-footer nav { gap: 3px !important; padding-inline: 2px !important; } }
+
+/* Reels (phone): the side buttons are icons only, each in an identical slot, so the column stays straight in every language. */
+@media (max-width: 767px) {
+  html body .rl-tt .rl-rail { gap: 6px !important; }
+  html body .rl-tt .rl-btn { display: grid !important; grid-template-rows: 32px 16px; justify-items: center; align-content: start; width: 52px; min-width: 52px !important; min-height: 52px; height: auto; }
+  html body .rl-tt .rl-btn:not(:has(span)) { grid-template-rows: 32px; }
+  html body .rl-tt .rl-btn span { font-size: 12px !important; min-height: 16px; }
+}
+
+/* Sidebar menu (drawer on phone and tablet; Tamil / Sinhala on any size): long names wrap onto a second line inside the menu and are
+   a little smaller, instead of running past the edge and being cut off. */
+@media (max-width: 1023px) {
+  html body .workspace-shell[data-workspace] .app-sidebar-link { white-space: normal !important; height: auto; padding-block: 6px; line-height: 1.25 !important; overflow-wrap: anywhere; }
+  html body .workspace-shell[data-workspace] .app-sidebar-link > span { overflow: visible !important; text-overflow: clip !important; min-width: 0; flex: 1 1 auto; }
+}
+html[lang="ta"] body .workspace-shell[data-workspace] :is(.app-sidebar, .workspace-drawer-panel), html[lang="si"] body .workspace-shell[data-workspace] :is(.app-sidebar, .workspace-drawer-panel) { --app-font: 13.5px; }
+html[lang="ta"] body .workspace-shell[data-workspace] .app-sidebar-link, html[lang="si"] body .workspace-shell[data-workspace] .app-sidebar-link { white-space: normal !important; height: auto; padding-block: 6px; line-height: 1.25 !important; overflow-wrap: anywhere; }
+html[lang="ta"] body .workspace-shell[data-workspace] .app-sidebar-link > span, html[lang="si"] body .workspace-shell[data-workspace] .app-sidebar-link > span { overflow: visible !important; text-overflow: clip !important; }
+
+/* Travelly date / time picker (phone): white card, soft red-tint header like the app's selected tabs, brand-red selection, the app's own buttons. */
+.trp-overlay { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: flex-end; justify-content: center; background: rgb(7 22 69 / .45); }
+.trp-sheet { width: min(100%, 460px); max-height: 94dvh; display: flex; flex-direction: column; background: #fff; color: #071645; border-radius: 22px 22px 0 0; overflow: hidden; box-shadow: 0 -10px 30px rgb(7 22 69 / .25); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.trp-head { display: grid; gap: 4px; padding: 14px 20px 12px; color: #071645; background: rgb(var(--brand-red-rgb, 242 13 24) / .1); border-bottom: 1px solid rgb(var(--brand-red-rgb, 242 13 24) / .35); }
+.trp-head small { font-size: 13px; font-weight: 600; color: #5b6b8c; }
+.trp-head strong { font-size: 22px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.trp-timebar { display: flex; align-items: center; gap: 4px; }
+.trp-timebar > button { min-width: 74px; height: 56px; border: 0; border-radius: 14px; background: #fff; color: #071645; font: inherit; font-size: 34px; font-weight: 800; box-shadow: inset 0 0 0 1px #d6e1f1; cursor: pointer; }
+.trp-timebar > button.is-on { background: var(--brand-red, #f20d18); color: #fff; box-shadow: none; }
+.trp-timebar > span:not(.trp-ampm) { font-size: 34px; font-weight: 800; }
+.trp-ampm { display: grid; gap: 4px; margin-left: auto; }
+.trp-ampm button { min-width: 62px; min-height: 26px; padding: 0 8px; border: 1px solid #d6e1f1; border-radius: 10px; background: #fff; color: #071645; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.trp-ampm button.is-on { background: var(--brand-red, #f20d18); border-color: transparent; color: #fff; }
+.trp-body { padding: 12px 14px 4px; overflow: auto; }
+.trp-month { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 700; }
+.trp-month button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #eef4fc; color: #071645; font-size: 22px; line-height: 1; cursor: pointer; }
+.trp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; justify-items: center; }
+.trp-wd { font-size: 12px; font-weight: 700; color: #5b6b8c; padding: 4px 0; }
+.trp-day { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: #071645; font: inherit; font-size: 15px; cursor: pointer; }
+.trp-day.is-today { box-shadow: inset 0 0 0 1.5px var(--brand-red, #f20d18); }
+.trp-day.is-on { background: var(--brand-red, #f20d18); color: #fff; font-weight: 800; box-shadow: none; }
+.trp-day:disabled { color: #b7c2d6; cursor: default; }
+.trp-time { display: grid; place-items: center; padding-block: 16px 8px; }
+.trp-dial { position: relative; border-radius: 50%; background: #eef4fc; box-shadow: inset 0 0 0 1px #d6e1f1; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.trp-hand { position: absolute; width: 2px; background: var(--brand-red, #f20d18); transform-origin: 50% 100%; pointer-events: none; }
+.trp-pivot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--brand-red, #f20d18); pointer-events: none; }
+.trp-mark { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; display: grid; place-items: center; font-size: 16px; font-weight: 600; color: #071645; pointer-events: none; }
+.trp-knob { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; display: grid; place-items: center; border-radius: 50%; background: var(--brand-red, #f20d18); color: #fff; font-size: 16px; font-weight: 800; box-shadow: 0 2px 8px rgb(var(--brand-red-rgb, 242 13 24) / .4); pointer-events: none; }
+.trp-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 10px 14px 14px; }
+.trp-foot > span { flex: 1; }
+.trp-foot .trp-btn { min-width: 96px; width: auto; min-height: 46px; }
+.trp-foot .trp-set:disabled { opacity: .5; }
+
+/* Language buttons inside the phone menu card (replace the pop-up list). */
+.lang-chips { display: none; }
+@media (max-width: 767px) {
+  html body .site-header .navigation.open label.language, html body .lr-nav.lr-nav-open .lr-language { display: none !important; }
+  html body .site-header .navigation.open .lang-chips, html body .lr-nav.lr-nav-open .lang-chips { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100% !important; padding: 10px 0 !important; border: 0 !important; }
+  html body .lang-chips button { min-height: 42px; padding: 0 6px; border: 1px solid #d6e1f1; border-radius: 12px; background: #fff; color: #071645; font: inherit; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; cursor: pointer; }
+  html body .lang-chips button.is-on { border-color: #f20d18; background: #fdecec; color: #cf0a15; }
+}
+
+/* A chosen place: the "Location selected" note sits under the box in green instead of on top of the label. */
+html body .rate-place > .rate-location-selected { position: static !important; display: block !important; margin-top: 4px !important; font-size: 12px !important; font-weight: 600; color: #1e7a34 !important; }
+
+/* Vehicle page buttons: the save / confirm action is a red button of its own, Back + Next are one pair, and the two page links are quiet text links. */
+@media (max-width: 767px) {
+  html body .vehicle-detail-pane .vw-save { width: 100% !important; max-width: none !important; min-height: 50px; margin-top: 8px; }
+  html body .flow-actions .vw-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; width: 100%; }
+  html body .flow-actions .vw-nav .ui-button { width: 100% !important; max-width: none !important; margin: 0 !important; }
+  html body .flow-actions .vw-nav .vw-back:only-child { grid-column: 1 / -1; }
+  html body .flow-actions .vw-link { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; color: #1e40af; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; }
+}
+@media (max-width: 767px) { html body .lr-nav.lr-nav-open .lang-chips { grid-column: 1 / -1 !important; flex: 1 1 100% !important; box-sizing: border-box; } html body .lr-nav.lr-nav-open .lang-chips button { min-width: 0; white-space: nowrap; font-size: 13px; } }
+
+/* "Use my current location" / "Pick on map" under a place field. */
+html body .rate-place > p.field-error { position: static !important; margin: 4px 0 0; }
+html body .place-gps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+html body .place-gps-btn { flex: 1 1 150px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid #c3d7f0; border-radius: 14px; background: #eef4fc; color: #071645; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; }
+html body .place-gps-btn.is-gps { background: rgb(var(--brand-red-rgb) / .1); border-color: rgb(var(--brand-red-rgb) / .35); }
+html body .place-gps-btn svg { flex: none; color: var(--brand-red, #f20d18); }
+html body .place-gps-btn:disabled { opacity: .6; cursor: progress; }
+html body .place-map { margin-top: 8px; }
+html body .place-map-box { height: 280px !important; }
+
+/* Save pickup settings / Confirm current location: one tidy red pill, normal height, shadow not clipped. */
+html body .vehicle-detail-pane, html body .vehicle-detail-pane fieldset, html body .vehicle-detail-pane .owner-rate-form { overflow: visible !important; }
+html body .vehicle-detail-pane .vw-save { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100% !important; max-width: none !important; min-height: 46px !important; height: auto; padding: 8px 18px !important; margin: 10px 0 6px !important; border-radius: 999px !important; font-size: 15px !important; font-weight: 800; line-height: 1.2; white-space: normal; text-align: center; clip-path: none; }
+html body .vehicle-detail-pane .vw-save svg { flex: none; }
+
+/* ---- Document upload form: clean single column on phones ---- */
+@media (max-width:767px){
+  html body form.private-upload fieldset{display:flex !important;flex-direction:column !important;gap:14px !important;min-width:0 !important;padding:0 !important;border:0 !important}
+  html body form.private-upload legend{font-size:18px !important;font-weight:800 !important;padding:0 !important;margin:0 0 6px !important}
+  html body form.private-upload .upload-field,
+  html body form.private-upload .upload-metadata,
+  html body form.private-upload .document-type-guidance{display:flex !important;flex-direction:column !important;gap:6px !important;width:100% !important;min-width:0 !important;max-width:100% !important;grid-template-columns:none !important}
+  html body form.private-upload .upload-metadata{gap:14px !important}
+  html body form.private-upload .upload-field label{display:block !important;font-size:14px !important;font-weight:700 !important;line-height:1.3 !important;white-space:normal !important;width:auto !important}
+  html body form.private-upload .upload-field select,
+  html body form.private-upload .upload-field input[type="text"],
+  html body form.private-upload .upload-field input[type="date"],
+  html body form.private-upload .upload-field input:not([type]),
+  html body form.private-upload .upload-field input[type="file"]{width:100% !important;max-width:100% !important;min-width:0 !important;box-sizing:border-box !important;min-height:46px !important;font-size:16px !important}
+  html body form.private-upload .upload-field input[type="file"]{padding:10px !important;height:auto !important}
+  html body form.private-upload .upload-helper{font-size:12px !important;line-height:1.4 !important;margin:0 !important;overflow-wrap:anywhere}
+  html body form.private-upload .document-requirement{display:inline-block;font-size:13px;font-weight:800}
+  html body form.private-upload .document-type-guidance p,
+  html body form.private-upload .upload-metadata-note,
+  html body form.private-upload .upload-approval-note{font-size:13px !important;line-height:1.45 !important;margin:0 !important;overflow-wrap:anywhere}
+  html body form.private-upload label.printed-expiry{display:flex !important;flex-direction:row !important;align-items:flex-start !important;gap:10px !important;width:100% !important;font-size:14px !important;line-height:1.4 !important;white-space:normal !important}
+  html body form.private-upload label.printed-expiry input{flex:0 0 22px !important;width:22px !important;height:22px !important;min-height:0 !important;margin:1px 0 0 !important}
+  html body form.private-upload label.printed-expiry span{flex:1 1 auto;min-width:0}
+  html body form.private-upload > fieldset > button.button,
+  html body form.private-upload button.button{width:100% !important;min-height:48px !important;border-radius:999px !important;font-size:15px !important}
+}
+
+/* ---- Picker: tap the month title to jump by year / month ---- */
+html body .trp-month button.trp-title { width: auto; height: 40px; flex: 1 1 auto; margin: 0 8px; padding: 0 12px; border-radius: 999px; background: transparent; font-size: 17px; font-weight: 800; color: #071645; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+html body .trp-month button.trp-title i { font-style: normal; font-size: 12px; color: var(--brand-red); }
+html body .trp-years, html body .trp-months { display: grid; gap: 8px; max-height: 300px; overflow-y: auto; padding: 4px 2px 8px; }
+html body .trp-years { grid-template-columns: repeat(4, 1fr); }
+html body .trp-months { grid-template-columns: repeat(3, 1fr); }
+html body .trp-yr, html body .trp-mo { min-height: 44px; border: 1px solid rgb(var(--brand-red-rgb) / .18); border-radius: 999px; background: #fff; color: #071645; font-size: 15px; font-weight: 700; cursor: pointer; }
+html body .trp-yr.is-on, html body .trp-mo.is-on { background: var(--brand-red); border-color: var(--brand-red); color: #fff; }
+
+/* ---- Role application wizard (Driver / Owner): single clean column on phones ---- */
+@media (max-width:767px){
+  html body form.app-wizard .app-grid{display:flex !important;flex-direction:column !important;gap:14px !important;grid-template-columns:none !important;width:100% !important;min-width:0 !important}
+  html body form.app-wizard .rate-field{display:flex !important;flex-direction:column !important;gap:6px !important;width:100% !important;min-width:0 !important;max-width:100% !important;margin:0 !important}
+  html body form.app-wizard .rate-field label{display:block !important;width:auto !important;max-width:100% !important;font-size:14px !important;font-weight:700 !important;line-height:1.3 !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important}
+  html body form.app-wizard .rate-field select,
+  html body form.app-wizard .rate-field input[type="text"],
+  html body form.app-wizard .rate-field input[type="date"],
+  html body form.app-wizard .rate-field input[type="number"],
+  html body form.app-wizard .rate-field input:not([type]){width:100% !important;max-width:100% !important;min-width:0 !important;box-sizing:border-box !important;min-height:46px !important;font-size:16px !important}
+  html body form.app-wizard .rate-field input[type="file"]{display:block !important;width:100% !important;max-width:100% !important;box-sizing:border-box !important;height:auto !important;min-height:46px !important;padding:10px !important;font-size:14px !important;overflow:hidden}
+  html body form.app-wizard .rate-field input[type="file"]::file-selector-button{margin-right:10px;padding:8px 14px;border:0;border-radius:999px;background:var(--brand-red);color:#fff;font-weight:800;font-size:14px}
+  html body form.app-wizard .app-hint,
+  html body form.app-wizard .tk-stepline{font-size:13px !important;line-height:1.45 !important;overflow-wrap:anywhere}
+  html body form.app-wizard .flow-actions,html body form.app-wizard .app-actions{display:flex !important;flex-direction:column !important;gap:10px !important}
+}
+
+/* ---- Sheets: their own scroll never passes on to the page behind ---- */
+html body .np-backdrop, html body .trp-overlay { overscroll-behavior: contain; }
+html body .np-list, html body .trp-body, html body .trp-years, html body .trp-months, html body .trp-sheet { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+/* ---- Book now: "location is off" card ---- */
+html body .nearby-locoff { display: flex; flex-direction: column; gap: 10px; padding: 14px; margin: 0 0 12px; border: 1px solid rgb(var(--brand-red-rgb) / .35); border-radius: 18px; background: rgb(var(--brand-red-rgb) / .08); color: #071645; }
+html body .nearby-locoff strong { font-size: 15px; line-height: 1.4; }
+html body .nearby-locoff .flow-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* ---- Two-step setup on a phone: open the authenticator app / copy the key (a QR code on the same phone cannot be scanned) ---- */
+html body .two-factor-phone { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 12px; }
+html body .two-factor-phone .ui-button { width: 100%; min-height: 46px; border-radius: 999px; font-size: 15px; text-align: center; justify-content: center; text-decoration: none; }
+html body .two-factor-phone p { grid-column: 1 / -1; font-size: 13px; line-height: 1.45; margin: 0; }
+@media (max-width: 767px) { html body .two-factor-secret { display: block; overflow-wrap: anywhere; word-break: break-all; font-size: 15px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; background: rgb(var(--brand-red-rgb) / .06); } }
+
+/* Email two-step: "Email me a code / Send again in 42s" under the code field. */
+html body .two-step-resend { display: grid; gap: 8px; margin: 10px 0 6px; }
+html body .two-step-resend .ui-button { width: 100%; min-height: 46px; border-radius: 999px; }
+html body .two-step-resend .tk-line { margin: 0; }
+
+/* Private document preview: opens over the page (not below the list) with a clear Close, on every screen size. */
+html body .pdp-overlay { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(15, 23, 42, .62); overscroll-behavior: contain; }
+html body .pdp-sheet.review-preview { position: relative; display: flex; flex-direction: column; gap: 10px; width: min(100%, 900px); max-height: calc(100dvh - 24px); margin: 0; padding: 14px; overflow: auto; border-radius: 22px; background: #fff; box-shadow: 0 24px 60px rgba(15, 23, 42, .35); overscroll-behavior: contain; }
+html body .pdp-sheet .review-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+html body .pdp-sheet .review-panel-heading h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+html body .pdp-sheet .review-panel-heading .button { flex: none; min-height: 42px; padding: 0 16px; border-radius: 999px; background: var(--brand-red, #f20d18); border-color: var(--brand-red, #f20d18); color: #fff; font-weight: 700; }
+html body .pdp-sheet iframe { width: 100%; height: min(70dvh, 640px); border: 0; border-radius: 12px; }
+html body .pdp-sheet img { display: block; max-width: 100%; max-height: 70dvh; margin: 0 auto; object-fit: contain; border-radius: 12px; }
+html body .pdp-sheet p { margin: 0; font-size: 13px; color: #475569; }
+
+/* Vehicle availability calendar: seven day cards in two tidy columns on phones, with room for the text. */
+@media (max-width: 767px) {
+  html body .calendar-week { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  html body .calendar-week .cal-day { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid rgba(15, 23, 42, .12); border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
+  html body .calendar-week .cal-day strong { font-size: 14px; line-height: 1.25; }
+  html body .calendar-week .cal-day .cal-free { font-size: 12.5px; line-height: 1.3; color: #64748b; }
+  html body .calendar-week .cal-day.is-today { border-color: var(--brand-red, #f20d18); background: rgba(var(--brand-red-rgb, 242, 13, 24), .08); }
+  html body .calendar-week .cal-day:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+/* Availability calendar: the older stylesheet keeps the seven cards in one row, so the phone rules must win. */
+@media (max-width: 767px) {
+  html body .calendar-week { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; overflow: visible !important; }
+  html body .calendar-week > .cal-day { flex: none !important; width: auto !important; min-width: 0 !important; max-width: none !important; box-sizing: border-box !important; overflow: hidden !important; }
+  html body .calendar-week > .cal-day strong, html body .calendar-week > .cal-day .cal-free, html body .calendar-week > .cal-day .cal-chip { display: block !important; white-space: normal !important; text-overflow: clip !important; overflow-wrap: anywhere !important; }
+}

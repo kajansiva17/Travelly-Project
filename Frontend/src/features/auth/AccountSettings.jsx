@@ -21,7 +21,7 @@ const when = value => (value ? formatDateTime(value) : '—')
 // Whether the account has a password (GET /users/me/auth-methods) and whether two-step verification is on (GET /users/me/2fa).
 function useAccountFacts() {
   const [facts, setFacts] = useState(null), [error, setError] = useState(null)
-  useEffect(() => { Promise.all([api('/users/me/auth-methods', { cache: 'no-store' }), api('/users/me/2fa', { cache: 'no-store' })]).then(([methods, tf]) => setFacts({ hasPassword: methods?.password !== false, twoFactorOn: Boolean(tf?.enabled) })).catch(setError) }, [])
+  useEffect(() => { Promise.all([api('/users/me/auth-methods', { cache: 'no-store' }), api('/users/me/2fa', { cache: 'no-store' })]).then(([methods, tf]) => setFacts({ hasPassword: methods?.password !== false, twoFactorOn: Boolean(tf?.enabled), twoFactorMethod: tf?.method || 'totp' })).catch(setError) }, [])
   return { facts, error }
 }
 export function TwoStepTab() {
@@ -32,7 +32,7 @@ export function TwoStepTab() {
 export function CloseAccountTab() {
   const { facts, error } = useAccountFacts()
   if (error) return <ErrorNotice error={error}/>
-  return facts ? <CloseAccount hasPassword={facts.hasPassword} twoFactorOn={facts.twoFactorOn}/> : <p role="status">{t('Loading…')}</p>
+  return facts ? <CloseAccount hasPassword={facts.hasPassword} twoFactorOn={facts.twoFactorOn} twoFactorMethod={facts.twoFactorMethod}/> : <p role="status">{t('Loading…')}</p>
 }
 
 export function Sessions() {

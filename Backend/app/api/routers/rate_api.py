@@ -67,6 +67,18 @@ def locations(request: Request):
     return request.app.state.rate_locations.search(query)
 
 
+@router.get('/locations/reverse')
+def locations_reverse(request: Request):
+    """A pin on the map or the phone's position becomes a signed place (the server names it)."""
+    values = query_values(request, {'lat', 'lng'})
+    try:
+        latitude, longitude = float(values['lat']), float(values['lng'])
+    except (KeyError, ValueError):
+        raise ApiError(422, 'VALIDATION_ERROR', 'Choose a place on the map.') from None
+    request.app.state.store.rate('location-ip:' + request.client.host, 30, 60)
+    return request.app.state.rate_locations.reverse(latitude, longitude)
+
+
 @router.get('/service-types')
 def service_types(db: Session = Depends(get_db)):
     rows = db.scalars(select(ServiceType).where(ServiceType.is_active.is_(True), ServiceType.category == 'PRIVATE_HIRE').order_by(ServiceType.display_order, ServiceType.id).limit(100)).all()

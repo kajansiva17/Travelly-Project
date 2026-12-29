@@ -11,7 +11,7 @@ import { blockerLines, canClose, closeBody } from './loginFlow'
 
 /* Deactivate or delete the account (contract 03SV, section 2). The open business listed by GET /users/me/account-closure must be
    finished first: the buttons stay off while it exists. Success signs the person out (the server already ended every session). */
-export default function CloseAccount({ hasPassword, twoFactorOn }) {
+export default function CloseAccount({ hasPassword, twoFactorOn, twoFactorMethod }) {
   const [status, setStatus] = useState(null), [error, setError] = useState(null), [action, setAction] = useState(null)   // null | 'deactivate' | 'delete'
   const role = useWorkspace()?.role, lines = blockerLines(status?.blockers, role), rows = usePaged(lines, useRowCount(48))
   const load = () => api('/users/me/account-closure', { cache: 'no-store' }).then(r => { setStatus(r); setError(null) }).catch(setError)
@@ -36,7 +36,7 @@ export default function CloseAccount({ hasPassword, twoFactorOn }) {
           <div className="tk-rows">{rows.slice.map(line => <article className="tk-row tk-row-wrap" key={line.code}><div className="tk-row-main"><strong>{line.key ? t(line.key, line.params) : line.text}</strong></div>
             {line.path && <div className="tk-row-actions"><Link className="ui-button ui-button-secondary" to={line.path}>{t('Open')}</Link></div>}</article>)}</div></>}
       {action
-        ? <ConfirmForm hasPassword={hasPassword} needCode={twoFactorOn} danger
+        ? <ConfirmForm hasPassword={hasPassword} needCode={twoFactorOn} method={twoFactorMethod} danger
             intro={action === 'delete' ? t('Your account is deactivated now and your personal data is removed after {value0} days. Signing in before then cancels the request.', { value0: days }) : t('Your account is deactivated and you are signed out everywhere. Sign in again any time to bring it back.')}
             submitLabel={action === 'delete' ? t('Yes, delete my account') : t('Yes, deactivate my account')} onSubmit={close} onCancel={() => setAction(null)}/>
         : <div className="flow-actions">{rows.pager || <span/>}<span className="tk-bar"><Button variant="secondary" disabled={!ok} onClick={() => setAction('deactivate')}>{t('Deactivate account')}</Button><Button disabled={!ok} onClick={() => setAction('delete')}>{t('Delete account')}</Button></span></div>}

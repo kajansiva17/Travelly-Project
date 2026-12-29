@@ -35,7 +35,8 @@ def test_the_standard_one_time_code_matches_the_rfc_example_and_refuses_replays(
 
 def test_turning_on_and_signing_in_with_a_code_or_a_backup_code(client):
     data, person, tokens = register(client)
-    assert client.get(P + '/users/me/2fa', headers=bearer(tokens)).json() == {'enabled': False, 'enabled_at': None, 'backup_codes_left': 0}
+    off = client.get(P + '/users/me/2fa', headers=bearer(tokens)).json()
+    assert (off['enabled'], off['method'], off['enabled_at'], off['backup_codes_left']) == (False, None, None, 0)
     wrong = client.post(P + '/users/me/2fa/enable', headers=bearer(tokens), json={'code': '000000'})
     assert wrong.status_code == 409 and wrong.json()['code'] == 'TWO_FACTOR_SETUP_REQUIRED'
     setup = client.post(P + '/users/me/2fa/setup', headers=bearer(tokens), json={}).json()

@@ -199,6 +199,8 @@ def create_app(settings=None, engine=None, store=None):
                 if (request.method == 'GET' and request.url.path.startswith('/api/v1/social/posts/')
                         and request.url.path.endswith(('/media', '/thumbnail')) and set(request.query_params) <= {'t'}):
                     query_route = True
+                if request.method == 'GET' and request.url.path == '/api/v1/locations/reverse' and set(request.query_params) <= {'lat', 'lng'}:
+                    query_route = True   # a map pin or the phone's position becomes a place
                 if request.method == 'GET' and request.url.path == '/api/v1/hire/nearby-now' and set(request.query_params) <= {'latitude', 'longitude', 'radius_km'}:
                     query_route = True   # Passenger: vehicles online near a place
                 if request.query_params and not query_route:
@@ -311,7 +313,7 @@ def create_app(settings=None, engine=None, store=None):
     app.openapi = contracted_openapi
     # CORS wraps error responses too; cross-origin clients can read safe 401/429/503 details.
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
-                       allow_methods=['GET', 'POST', 'PATCH', 'PUT', 'OPTIONS'], allow_headers=['Authorization', 'Content-Type'],
+                       allow_methods=['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'], allow_headers=['Authorization', 'Content-Type'],
                        expose_headers=['Retry-After', 'X-Request-ID'])
     return app
 

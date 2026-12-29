@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { Brand, Icon, useNotice } from '../../components/components'
 import { useNeedleEvents } from '../../components/NavbarBrand'
+import LangChips from '../../components/LangChips'
 import { journeyLink } from '../auth/onboardingJourney'
 import { hasSession } from '../../services/api'
 import { getLanguage, languages, setLanguage, subscribeLanguage, t } from '../../i18n/language'
@@ -53,12 +54,19 @@ export function LandingHeader({ role, signedIn = false }) {
     observer.observe(header)
     return () => observer.disconnect()
   }, [])
+  // A tap anywhere outside the navbar and its open menu card closes the menu (the X button still works too).
+  useEffect(() => {
+    if (!open) return undefined
+    const outside = event => { if (headerRef.current && !headerRef.current.contains(event.target)) setOpen(false) }
+    document.addEventListener('pointerdown', outside, true)
+    return () => document.removeEventListener('pointerdown', outside, true)
+  }, [open])
   return <header ref={headerRef} className={`lr-header site-header app-navbar ${open ? 'lr-header-menu-open' : ''}`}>
     <Brand/>
     <button className="lr-menu" type="button" aria-expanded={open} aria-controls="landing-navigation" aria-label={t('Navigation menu')} onClick={() => setOpen(!open)}><LandingIcon name={open ? 'close' : 'menu'}/></button>
     <nav id="landing-navigation" className={`lr-nav ${open ? 'lr-nav-open' : ''}`} aria-label={t('Main navigation')}>
       {[['/', 'home', 'Home'], ['/drive-with-us', 'steering', 'For Drivers'], ['/for-owners', 'car', 'For Owners']].map(([to, icon, label]) => <NavLink end to={to} key={to} onClick={() => setOpen(false)} className={({ isActive }) => `lr-nav-link ${isActive ? 'lr-active' : ''}`}>{['steering','car'].includes(icon) ? <span className={`lr-role-icon lr-role-icon-${icon}`} style={{ '--lr-role-icon': `url(${brandAssets}${icon === 'steering' ? 'drivers' : 'owners'}-icon.png)` }} aria-hidden="true"/> : <LandingIcon name={icon} size={20}/>}<span>{t(label)}</span></NavLink>)}
-      <label className="lr-language"><LandingIcon name="globe" size={22}/><span className="lr-sr-only">{t('Language')}</span><select value={lang} onChange={event => setLanguage(event.target.value)} aria-label={t('Language')}>{languages.map(language => <option key={language.code} value={language.code}>{language.code === 'en' ? 'EN' : language.name}</option>)}</select></label>
+      <label className="lr-language"><LandingIcon name="globe" size={22}/><span className="lr-sr-only">{t('Language')}</span><select value={lang} onChange={event => setLanguage(event.target.value)} aria-label={t('Language')}>{languages.map(language => <option key={language.code} value={language.code}>{language.code === 'en' ? 'EN' : language.name}</option>)}</select></label><LangChips label={t('Language')}/>
       {signedIn ? <Link className="lr-pill lr-red lr-signup" to="/dashboard">{t('Dashboard')}</Link> : <>
         <Link className="lr-pill lr-login lr-glass-neutral" to={journeyLink('/login', role.toUpperCase())}>{t('Log in')}</Link>
         <Link className="lr-pill lr-red lr-signup" to={journeyLink('/register', role.toUpperCase())}>{t('Sign up')}</Link></>}

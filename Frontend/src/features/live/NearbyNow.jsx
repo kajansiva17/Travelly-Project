@@ -7,6 +7,7 @@ import { FlowShell } from '../booking/flow/FlowParts'
 import { PlaceSearch } from '../owner/OwnerRates'
 import { TravellyField } from '../../components/TravellyVisualFoundation'
 import { travelPath } from '../../routes/workspaceRoutes'
+import { askToTurnOnLocation } from '../../native/locationSettings.js'
 
 const POLL_MS = 3000
 const place = value => value && ({ label: value.label, latitude: value.latitude, longitude: value.longitude, token: value.token })
@@ -17,6 +18,9 @@ export default function NearbyNow() {
   const navigate = useNavigate()
   const [here, setHere] = useState(null)
   const [problem, setProblem] = useState('')
+  const [pickup, setPickup] = useState(null)
+  const [mapOpen, setMapOpen] = useState(false)
+  const [locating, setLocating] = useState(false)
   const [destination, setDestination] = useState(null)
   const [passengers, setPassengers] = useState('1')
   const [journey, setJourney] = useState('ONE_WAY')
@@ -31,24 +35,39 @@ export default function NearbyNow() {
 
   useEffect(() => () => { stillHere.current = false }, [])
   useEffect(() => { api('/me/saved-places', { cache: 'no-store' }).then(result => { if (stillHere.current) setSaved(result?.items || []) }).catch(() => {}) }, [])
-  useEffect(() => {
-    if (!navigator.geolocation) { setProblem(t('This device cannot share a location.')); return }
-    navigator.geolocation.getCurrentPosition(result => setHere({ latitude: result.coords.latitude, longitude: result.coords.longitude }), failure => {
-      setProblem(failure.code === 1
-        ? t('Location is blocked. Allow location for this site in your browser, then try again.')
-        : t('Your device could not find its location. Check that location is switched on.'))
-    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 })
-  }, [])
+  // Fresh GPS reading. If location is off or refused, say so clearly (the old reading is dropped) instead of searching from a stale spot.
+  const locate = useCallback(() => new Promise(resolve => {
+    if (!navigator.geolocation) { setHere(null); setProblem(t('Your location is not available. Allow location access or pick on the map.')); resolve(null); return }
+    setLocating(true)
+    const read = () => navigator.geolocation.getCurrentPosition(result => {
+      const spot = { latitude: result.coords.latitude, longitude: result.coords.longitude }
+      if (stillHere.current) { setHere(spot); setProblem(''); setLocating(false) }
+      resolve(spot)
+    }, () => {
+      if (stillHere.current) { setHere(null); setProblem(t('Your location is not available. Allow location access or pick on the map.')); setLocating(false) }
+      resolve(null)
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 })
+    // Phone app: if the phone's location switch is off, Android's own "Turn on location? OK" box comes first (instant when it is already on).
+    askToTurnOnLocation().then(read)
+  }), [])
+  useEffect(() => { locate() }, [locate])
+  // A pickup chosen on the map / by search replaces the GPS reading.
+  function choosePickup(value) {
+    setPickup(value); setItems(null)
+    if (value) { setHere({ latitude: value.latitude, longitude: value.longitude }); setProblem('') }
+  }
 
   const find = useCallback(async () => {
-    if (!here || !destination) return
+    if (!destination) return
     setBusy(true); setError(null)
+    const start = pickup ? { latitude: pickup.latitude, longitude: pickup.longitude } : await locate()
+    if (!start) { setItems(null); setBusy(false); return }
     try {
-      const result = await api('/ride-now/options', { method: 'POST', body: JSON.stringify({ pickup: here, destination: place(destination), passenger_count: Number(passengers), radius_km: 5, round_trip: journey === 'RETURN' }) })
+      const result = await api('/ride-now/options', { method: 'POST', body: JSON.stringify({ pickup: start, destination: place(destination), passenger_count: Number(passengers), radius_km: 5, round_trip: journey === 'RETURN' }) })
       if (stillHere.current) { setItems(result?.items || []); setTicked(Object.fromEntries((result?.items || []).map(item => [item.vehicle_id, true]))) }
     } catch (failure) { setError(failure) }
     finally { setBusy(false) }
-  }, [here, destination, passengers, journey])
+  }, [pickup, locate, destination, passengers, journey])
 
   const chosen = (items || []).filter(item => ticked[item.vehicle_id])
   async function book() {
@@ -87,7 +106,6 @@ export default function NearbyNow() {
     info={t('Choose where you are going. Vehicles shown are online close to you now, each with its own fare. Keep the ones you accept ticked; the first to accept takes your trip. Distances and minutes are approximate.')}>
     <div className="booking-pane">
       {error && <ErrorNotice error={error}/>}
-      {problem && <p role="alert">{problem}</p>}
       {message && <p role="status">{message}</p>}
       {asked ? <section role="status">
         <strong>{t('Waiting for a vehicle to accept')}</strong>
@@ -99,6 +117,14 @@ export default function NearbyNow() {
         {saved.length > 0 && <div className="flow-actions" role="group" aria-label={t('Saved Places')}>
           {saved.map(item => <button key={item.id} type="button" className="ui-button ui-button-secondary" onClick={() => { setDestination(item.place); setItems(null) }}>{item.name}</button>)}
         </div>}
+        {problem && !pickup && <section className="nearby-locoff" role="alert">
+          <strong>{problem}</strong>
+          <div className="flow-actions">
+            <button type="button" className="ui-button ui-button-primary" disabled={locating} onClick={locate}>{locating ? t('Locating you…') : t('Try again')}</button>
+            <button type="button" className="ui-button ui-button-secondary" onClick={() => setMapOpen(true)}>{t('Pick on map')}</button>
+          </div>
+        </section>}
+        {(mapOpen || pickup) && <PlaceSearch label="Pickup" value={pickup} onChange={choosePickup} gps/>}
         <PlaceSearch label="Destination" value={destination} onChange={value => { setDestination(value); setItems(null) }}/>
         <div className="flow-grid-2">
           <TravellyField label={t('Passengers')}>
@@ -111,7 +137,7 @@ export default function NearbyNow() {
             </select>
           </TravellyField>
         </div>
-        <div className="flow-actions"><button type="button" className="ui-button ui-button-primary" disabled={busy || !here || !destination} onClick={find}>{busy ? t('Searching…') : t('Find vehicles')}</button></div>
+        <div className="flow-actions"><button type="button" className="ui-button ui-button-primary" disabled={busy || !destination} onClick={find}>{busy ? t('Searching…') : t('Find vehicles')}</button></div>
         {items && (items.length === 0 ? <p>{t('No vehicle is online near you right now.')}</p> : items.map(item => <section key={item.vehicle_id} className="dash-row" style={{ display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', padding: '12px 0' }}>
           <div>
             <strong>{item.name || item.reference}</strong>

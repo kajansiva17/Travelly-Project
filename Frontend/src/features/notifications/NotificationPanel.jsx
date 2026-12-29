@@ -1,5 +1,6 @@
 import { t, getLanguage } from '../../i18n/language.js'
 import { useEffect, useState } from 'react'
+import { useScrollLock } from '../../native/scrollLock.js'
 import { Link } from 'react-router-dom'
 import { api } from '../../services/api'
 import { Icon } from '../../components/components'
@@ -29,6 +30,7 @@ function when(value) {
 
 export default function NotificationPanel({ role, seeAll, onClose }) {
   const [state, setState] = useState({ items: null, error: null })
+  useScrollLock()
 
   useEffect(() => {
     let alive = true
@@ -37,8 +39,11 @@ export default function NotificationPanel({ role, seeAll, onClose }) {
   }, [])
   useEffect(() => {
     const key = event => { if (event.key === 'Escape') onClose() }
+    // Phone back button closes just this panel (NativeHardwareButtons sends "travelly:back" first).
+    const back = event => { event.preventDefault(); onClose() }
     window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
+    window.addEventListener('travelly:back', back)
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('travelly:back', back) }
   }, [onClose])
 
   const linkOf = note => {

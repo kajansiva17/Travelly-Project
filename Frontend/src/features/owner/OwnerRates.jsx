@@ -1,9 +1,11 @@
+import { askToTurnOnLocation } from '../../native/locationSettings'
 import { t } from '../../i18n/language.js'
 import React, { useContext, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import EventPackages from './EventPackages'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { api, hasSession, publicRead } from '../../services/api'
+import PlaceMapPicker from '../passenger/PlaceMapPicker'
 import { ErrorNotice, Header, Icon } from '../../components/components'
 import '../../styles/rates.css'
 import { validateRateRules } from './rateValidation'
@@ -52,7 +54,7 @@ export function AmountField({ name, label, help, value, onChange, step = 'any', 
 // Text input with an optional button drawn inside its right edge (compact place search).
 function PlaceInputBox({ button, ...inputProps }) { return <div className="place-input"><input {...inputProps}/>{button}</div> }
 
-export function PlaceSearch({ label, value, onChange, querySeed = '', compact: compactProp = false, name }) {
+export function PlaceSearch({ label, value, onChange, querySeed = '', compact: compactProp = false, name, gps = false }) {
   const compact = compactProp || useContext(Compact)
   const [query, setQuery] = useState(querySeed), [results, setResults] = useState([]), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   async function search() {
@@ -61,7 +63,35 @@ export function PlaceSearch({ label, value, onChange, querySeed = '', compact: c
     catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
-  return <div className="rate-place"><Field label={label} help="Search and select the actual location; names alone do not establish coverage." compact={compact}>{compact ? <PlaceInputBox type="search" name={name} value={value ? value.label : query} onChange={e => { onChange(null); setQuery(e.target.value); setResults([]) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (query.trim().length >= 3) search() } }} required placeholder={t("Town, address or landmark")} autoComplete="off" button={!value && <button type="button" className="place-find" aria-label={t('Find location')} title={t('Find location')} disabled={busy || query.trim().length < 3} onClick={search}><Icon name={busy ? 'clock' : 'search'} size={18}/></button>}/> : <input type="search" name={name} value={value ? value.label : query} onChange={e => { onChange(null); setQuery(e.target.value); setResults([]) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (query.trim().length >= 3) search() } }} required placeholder={t("Town, address or landmark")} autoComplete="off"/>}</Field>{!value && !compact && <button className="button outline" type="button" disabled={busy || query.trim().length < 3} onClick={search}>{busy ? t('Finding locations…') : t('Find location')}</button>}{results.length > 0 && <ul aria-label={t("{value0} results", {value0: label})}>{results.map(place => <li key={place.token}><button type="button" onClick={() => { onChange(place); setQuery(''); setResults([]) }}>{place.label}</button></li>)}</ul>}{value && <small className="rate-location-selected">{t("Location selected")}</small>}{!busy && results.length === 0 && query.length >= 3 && !error && <small>{t("Choose Find location to see matching places.")}</small>}{error && <p className="field-error" role="alert">{t(error)}</p>}</div>
+  // The list of places appears while typing (after a short pause); tapping a place selects it. The Find button still works.
+  const typed = useRef(0)
+  // Phones: the position of the phone (GPS) or a tap on the map becomes the place; the server names it and signs it, as for a searched place.
+  const [mapOpen, setMapOpen] = useState(false), [locating, setLocating] = useState(false), [hint, setHint] = useState(''), [here, setHere] = useState(null)
+  function fromGps() {
+    setHint('')
+    if (!navigator.geolocation) { setHint('Your location is not available. Allow location access or pick on the map.'); return }
+    setLocating(true)
+    // In the phone app, ask Android to turn location on when it is off (a native dialog); elsewhere this answers at once.
+    askToTurnOnLocation().then(() => navigator.geolocation.getCurrentPosition(async position => {
+      const { latitude, longitude } = position.coords
+      setHere({ latitude, longitude })
+      try { const result = await publicRead(`/locations/reverse?lat=${latitude.toFixed(6)}&lng=${longitude.toFixed(6)}`); onChange(result.items[0]); setQuery(''); setResults([]) }
+      catch (failure) { setHint(failure.message || 'Location search is temporarily unavailable. Please try again.') }
+      finally { setLocating(false) }
+    }, () => { setLocating(false); setHint('Your location is not available. Allow location access or pick on the map.') }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }))
+  }
+  useEffect(() => {
+    if (value || query.trim().length < 3) return undefined
+    const id = ++typed.current
+    const timer = setTimeout(async () => {
+      setBusy(true); setError('')
+      try { const found = (await publicRead('/locations?q=' + encodeURIComponent(query.trim()))).items; if (id === typed.current) setResults(found) }
+      catch (err) { if (id === typed.current) setError(err.message) }
+      finally { if (id === typed.current) setBusy(false) }
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [query, value])
+  return <div className="rate-place"><Field label={label} help="Search and select the actual location; names alone do not establish coverage." compact={compact}>{compact ? <PlaceInputBox type="search" name={name} value={value ? value.label : query} onChange={e => { onChange(null); setQuery(e.target.value); setResults([]) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (query.trim().length >= 3) search() } }} required placeholder={t("Town, address or landmark")} autoComplete="off" button={!value && <button type="button" className="place-find" aria-label={t('Find location')} title={t('Find location')} disabled={busy || query.trim().length < 3} onClick={search}><Icon name={busy ? 'clock' : 'search'} size={18}/></button>}/> : <input type="search" name={name} value={value ? value.label : query} onChange={e => { onChange(null); setQuery(e.target.value); setResults([]) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (query.trim().length >= 3) search() } }} required placeholder={t("Town, address or landmark")} autoComplete="off"/>}</Field>{!value && !compact && <button className="button outline" type="button" disabled={busy || query.trim().length < 3} onClick={search}>{busy ? t('Finding locations…') : t('Find location')}</button>}{results.length > 0 && <ul aria-label={t("{value0} results", {value0: label})}>{results.map(place => <li key={place.token}><button type="button" onClick={() => { onChange(place); setQuery(''); setResults([]) }}>{place.label}</button></li>)}</ul>}{value && <small className="rate-location-selected">{t("Location selected")}</small>}{!busy && results.length === 0 && query.length >= 3 && !error && <small>{t("Choose Find location to see matching places.")}</small>}{error && <p className="field-error" role="alert">{t(error)}</p>}{gps && <div className="place-gps"><button type="button" className="place-gps-btn is-gps" disabled={locating} onClick={fromGps}><Icon name="pin" size={18}/><span>{locating ? t('Locating you…') : t('Use my current location')}</span></button><button type="button" className="place-gps-btn" onClick={() => setMapOpen(open => !open)}><Icon name="globe" size={18}/><span>{mapOpen ? t('Hide map') : t('Pick on map')}</span></button></div>}{hint && <p className="field-error" role="alert">{t(hint)}</p>}{gps && mapOpen && <PlaceMapPicker onPick={place => { onChange(place); setQuery(''); setResults([]) }} start={here || value}/>}</div>
 }
 
 export function AreaEditor({ label, value, onChange }) {

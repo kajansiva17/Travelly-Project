@@ -74,7 +74,7 @@ function Rail({post,busy,full,onFull,onLike,onSave,onComments,onShare,onFollow,o
     {btn('chat',t('Comments'),post.comment_count,onComments)}
     {btn('bookmark',t('Save'),null,onSave,post.saved_by_me)}
     {btn('share',t('Share'),post.share_count,onShare)}
-    {!post.is_mine&&post.author?.reference&&<button type="button" className={'rl-btn rl-follow'+(post.following_author?' is-on':'')} aria-pressed={Boolean(post.following_author)} disabled={busy} onClick={onFollow}><Icon name="user" size={24}/><span>{post.following_author?t('Following'):t('Follow')}</span></button>}
+    {!post.is_mine&&post.author?.reference&&<button type="button" className={'rl-btn rl-follow'+(post.following_author?' is-on':'')} aria-pressed={Boolean(post.following_author)} aria-label={post.following_author?t('Following'):t('Follow')} title={post.following_author?t('Following'):t('Follow')} disabled={busy} onClick={onFollow}><Icon name="user" size={26}/></button>}
     {btn(full?'shrink':'expand',full?t('Exit full screen'):t('Full screen'),null,onFull)}
     {btn('more',t('More'),null,onMenu)}
   </div>
@@ -83,8 +83,10 @@ function Rail({post,busy,full,onFull,onLike,onSave,onComments,onShare,onFollow,o
 export default function ReelsPage(){
   const {postId}=useParams(),[tab,setTab]=useState(''),[hashtag,setHashtag]=useState(''),[index,setIndex]=useState(0)
   const [panel,setPanel]=useState(null),[muted,setMuted]=useState(true),[busy,setBusy]=useState(false),[note,setNote]=useState({text:'',warn:false})
+  // In the phone app the MainActivity reports the volume-up key: pressing it turns the reel's sound on.
+  useEffect(()=>{const on=()=>setMuted(false);window.addEventListener('travellyVolumeUp',on);return()=>window.removeEventListener('travellyVolumeUp',on)},[])
   const phone=true,[searching,setSearching]=useState(false),[shareUrl,setShareUrl]=useState('')
-  const feed=useFeed({tab,hashtag,enabled:!postId})
+  const feed=useFeed({tab,hashtag,enabled:true})
   const [single,setSingle]=useState({post:null,error:'',loaded:false})
   const stage=useRef(null),[full,setFull]=useState(false)
   useEffect(()=>{const sync=()=>setFull(document.fullscreenElement===stage.current);document.addEventListener('fullscreenchange',sync);return()=>document.removeEventListener('fullscreenchange',sync)},[])
@@ -96,13 +98,15 @@ export default function ReelsPage(){
     api(`/social/posts/${encodeURIComponent(postId)}`,{cache:'no-store'}).then(post=>alive&&setSingle({post,error:'',loaded:true})).catch(e=>alive&&setSingle({post:null,error:fieldErrorText(e),loaded:true}))
     return()=>{alive=false}
   },[postId])
-  const items=postId?(single.post?[single.post]:[]):feed.items
-  const loading=postId?!single.loaded:feed.loading&&!feed.items.length,error=postId?single.error:feed.error
+  // A reel opened from a link or the dashboard card comes first; the rest of the feed follows it, so swiping works at once.
+  const solo=Boolean(postId)&&!tab&&!hashtag
+  const items=solo?(single.post?[single.post,...feed.items.filter(item=>item.id!==single.post.id)]:[]):feed.items
+  const loading=solo?!single.loaded:feed.loading&&!feed.items.length,error=solo?single.error:feed.error
   const post=items[Math.min(index,Math.max(0,items.length-1))],next=items[index+1]
   useEffect(()=>{setIndex(0);setPanel(null)},[tab,hashtag])
   // Read ahead: when the last two reels are near, ask for the next page. An empty Following page keeps reading until something shows.
-  useEffect(()=>{if(!postId&&feed.hasMore&&!feed.loading&&(items.length-index<=2))feed.more()},[index,items.length,feed.hasMore,feed.loading,postId])
-  const patch=useCallback(next=>{postId?setSingle(s=>({...s,post:s.post&&replaceItem([s.post],next)[0]})):feed.setItems(list=>replaceItem(list,next))},[postId,feed.setItems])
+  useEffect(()=>{if(feed.hasMore&&!feed.loading&&(items.length-index<=2))feed.more()},[index,items.length,feed.hasMore,feed.loading])
+  const patch=useCallback(next=>{if(postId)setSingle(s=>({...s,post:s.post&&replaceItem([s.post],next)[0]}));feed.setItems(list=>replaceItem(list,next))},[postId,feed.setItems])
   const say=(text,warn=false)=>setNote({text,warn})
   useEffect(()=>{if(!note.text)return undefined;const id=setTimeout(()=>setNote({text:'',warn:false}),4000);return()=>clearTimeout(id)},[note])
 
@@ -130,7 +134,7 @@ export default function ReelsPage(){
   const like=()=>act(async()=>{const r=await api(`/social/posts/${post.id}/like`,{method:'POST',body:JSON.stringify({active:!post.liked_by_me})});patch({id:post.id,liked_by_me:r.active,like_count:r.like_count})})
   const save=()=>act(async()=>{const r=await api(`/social/posts/${post.id}/save`,{method:'POST',body:JSON.stringify({active:!post.saved_by_me})});patch({id:post.id,saved_by_me:r.active});say(r.active?t('Saved'):t('Removed from saved'))})
   const follow=()=>act(async()=>{const active=!post.following_author;const r=await api(`/social/users/${encodeURIComponent(post.author.reference)}/follow`,{method:'POST',body:JSON.stringify({active})});const on=typeof r?.active==='boolean'?r.active:active
-    postId?patch({id:post.id,following_author:on}):feed.setItems(list=>withFollow(list,post.author.reference,on))})
+    if(postId)patch({id:post.id,following_author:on});feed.setItems(list=>withFollow(list,post.author.reference,on))})
   const share=()=>act(async()=>{
     const r=await api(`/social/posts/${post.id}/share`,{method:'POST',body:JSON.stringify({})});patch({id:post.id,share_count:r.share_count})
     const url=sharePath(window.location.origin,r.share_path)
@@ -167,7 +171,7 @@ export default function ReelsPage(){
     {panel==='menu'&&<MenuPanel post={post} onClose={()=>setPanel(null)} onChoose={setPanel}/>}
     {panel==='report'&&<ReportPanel post={post} onClose={()=>setPanel(null)}/>}
     {panel==='edit'&&<EditPanel post={post} onClose={()=>setPanel(null)} onSaved={saved=>{patch(saved);setPanel(null);say(t('Saved'))}} onConflict={conflict}/>}
-    {panel==='remove'&&<RemovePanel post={post} onClose={()=>setPanel(null)} onRemoved={()=>{setPanel(null);if(postId){setSingle({post:null,error:'',loaded:true})}else{feed.setItems(list=>list.filter(item=>item.id!==post.id))}}}/>}
+    {panel==='remove'&&<RemovePanel post={post} onClose={()=>setPanel(null)} onRemoved={()=>{setPanel(null);if(postId)setSingle({post:null,error:'',loaded:true});feed.setItems(list=>list.filter(item=>item.id!==post.id))}}/>}
     {next?.post_type==='REEL'&&<video className="rl-preload" src={src(next.media_url)} preload="auto" muted tabIndex={-1} aria-hidden="true"/>}
     {next&&next.post_type!=='REEL'&&next.media_url&&<img className="rl-preload" src={src(next.media_url)} alt="" aria-hidden="true"/>}
   </div>

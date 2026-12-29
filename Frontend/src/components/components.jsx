@@ -98,8 +98,11 @@ export function Header({ auth = false, signup = false, dashboard = false, worksp
   useEffect(()=>{
     if(!open)return
     const dismiss=event=>{if(event.key==='Escape'){setOpenAt(null);menuTrigger.current?.focus()}}
+    // A tap anywhere outside the navbar (and its open menu card) closes the menu, as the X button does.
+    const outside=event=>{if(navbarRef.current&&!navbarRef.current.contains(event.target))setOpenAt(null)}
     document.addEventListener('keydown',dismiss)
-    return()=>document.removeEventListener('keydown',dismiss)
+    document.addEventListener('pointerdown',outside,true)
+    return()=>{document.removeEventListener('keydown',dismiss);document.removeEventListener('pointerdown',outside,true)}
   },[open])
   const notice = useNotice()
   const workspace = useWorkspace()

@@ -105,6 +105,10 @@ import OwnerReport from './features/reports/OwnerReport'
 import AdminReport from './features/reports/AdminReport'
 import './styles/reports.css'
 import './styles/mobile.css'
+import './styles/appScreen.css'
+import './styles/buttonRed.css'
+import NativeHardwareButtons from './native/NativeHardwareButtons'
+import PhonePickers from './native/PhonePickers'
 
 function AdminApplicationRoute() {
   const { pathname } = useLocation()
@@ -214,6 +218,7 @@ export default function App() {
     <BrowserRouter>
       <NoticeProvider>
         <ScrollToPage />
+        <NativeHardwareButtons /><PhonePickers />
         <ReturnToRequestedPage />
         <a className="skip-link" href="#main">{t("Skip to content")}</a>
         <LegacyApplicationBoundary><Routes>
