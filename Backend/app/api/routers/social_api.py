@@ -674,7 +674,7 @@ def profile_vehicles(db, target):
     rows = db.scalars(select(Vehicle).where(Vehicle.owner_user_id == target.id, Vehicle.archived_at.is_(None),
                                             Vehicle.verification_status == 'APPROVED').order_by(Vehicle.created_at).limit(12)).all()
     return [{'id': str(v.id), 'name': v.display_name or ' '.join(x for x in (v.make, v.model) if x) or 'Vehicle', 'seats': v.seat_capacity,
-             'year': v.manufacture_year, 'colour': v.colour} for v in rows if hireable(db, v)]
+             'year': v.manufacture_year, 'colour': v.colour, 'profile_image_url': v.profile_image_url} for v in rows if hireable(db, v)]
 
 
 @router.get('/social/users')

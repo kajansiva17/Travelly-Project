@@ -12,6 +12,7 @@ import {FlowShell,usePaged,useRowCount} from '../booking/flow/FlowParts'
 import {fieldErrorText} from '../../services/fieldErrors.js'
 import {viewsOf} from './socialModel'
 import {src} from './mediaSrc'
+import {Thumb} from '../booking/BookingCardParts'
 
 /* A profile (contract 03SO, section 4): GET /social/users/{reference}, posts grid, followers and following counts, Follow button.
    On the signed-in person's own profile the Saved tab (GET /social/me/saved) is added. */
@@ -27,8 +28,12 @@ function Cars({items,mine}){
   const navigate=useNavigate()
   if(!items.length)return <EmptyState icon="car" title={t('No vehicles to hire yet.')}>{''}</EmptyState>
   const hire=v=>{startFavouriteHire({id:v.id,label:v.name});navigate('/travel/book/service',{state:{resume:true}})}
-  return <div className="sp-cars">{items.map(v=><article key={v.id} className="sp-car ui-card"><Icon name="car" size={24}/><div><strong>{v.name}</strong><small>{[v.year,v.colour,t('{value0} seats',{value0:v.seats})].filter(Boolean).join(' · ')}</small></div>
-    {!mine&&<><FavouriteHeart vehicleId={v.id}/><button type="button" className="ui-button ui-button-primary" onClick={()=>hire(v)}>{t('Hire this vehicle')}</button></>}</article>)}</div>
+  return <div className="bk-list pl-list sp-cars">{items.map(v=><article key={v.id} className="bc-card pl-card sp-vcard">
+    <Thumb src={v.profile_image_url?src(v.profile_image_url):null} icon="car" size={64}/>
+    <div className="bc-body"><strong className="bc-name">{v.name}</strong>
+      {[v.year,v.colour].filter(Boolean).length>0&&<span className="bc-sub">{[v.year,v.colour].filter(Boolean).join(' · ')}</span>}
+      {v.seats!=null&&<span className="pl-chips"><Chip tone="info">{t('{value0} seats',{value0:v.seats})}</Chip></span>}</div>
+    {!mine&&<div className="bc-side pl-side"><FavouriteHeart vehicleId={v.id}/><button type="button" className="ui-button ui-button-primary" onClick={()=>hire(v)}>{t('Hire this vehicle')}</button></div>}</article>)}</div>
 }
 export default function SocialProfile(){
   const {reference}=useParams(),[data,setData]=useState(null),[error,setError]=useState(''),[tab,setTab]=useState('posts'),[saved,setSaved]=useState(null),[busy,setBusy]=useState(false)
@@ -45,7 +50,7 @@ export default function SocialProfile(){
   const tabs=names.length>1?names.map(([code,name,icon])=>({label:t(name),icon,active:tab===code,onClick:()=>setTab(code)})):undefined
   return <><Header/><FlowShell heading={t('Travel Reels')} icon="video" title={data?.name||t('Profile')} tabs={tabs}>
     {error&&<p className="tk-line is-warn" role="alert">{error}</p>}
-    {!data&&!error?<p role="status">{t('Loading…')}</p>:data&&<div className="tk-pane">
+    {!data&&!error?<p role="status">{t('Loading…')}</p>:data&&<div className="tk-pane sp-pane">
       <div className="tk-bar sp-head">
         {data.profile_image_url?<img className="sp-avatar" src={src(data.profile_image_url)} alt=""/>:<span className="sp-avatar"><Icon name="user" size={26}/></span>}
         <Chip tone="muted">{t('{value0} posts',{value0:data.post_count??(data.posts||[]).length})}</Chip><Chip tone="muted">{t('{value0} followers',{value0:data.followers??0})}</Chip><Chip tone="muted">{t('{value0} following',{value0:data.following??0})}</Chip>

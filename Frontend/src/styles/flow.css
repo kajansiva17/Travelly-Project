@@ -1950,3 +1950,11 @@ html body .av-foot .ui-button{width:auto;min-width:170px}
   html:not(#a) body .av-foot{flex-direction:column;align-items:stretch}
   html:not(#a) body .av-foot .ui-button{width:100%}
 }
+
+/* A profile's vehicles as cards (photo, name, year / colour / seats, heart and Hire); the profile scrolls inside the card on desktop. */
+html body .sp-vcard .bc-side{gap:10px}
+@media (min-width:768px){
+  html body .flow-page .tk-pane.sp-pane{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+  html body .flow-page .tk-pane.sp-pane::-webkit-scrollbar{display:none;width:0;height:0}
+  html body .flow-page .tk-pane.sp-pane>*{flex-shrink:0}
+}
