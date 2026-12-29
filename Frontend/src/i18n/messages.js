@@ -2878,7 +2878,9 @@ const rows = [
   ["The receipt photo could not be read. Choose a clear JPG or PNG photo.", "ரசீது புகைப்படத்தைப் படிக்க முடியவில்லை. தெளிவான JPG அல்லது PNG புகைப்படத்தைத் தேர்ந்தெடுக்கவும்.", "රිසිට්පත් ඡායාරූපය කියවිය නොහැකි විය. පැහැදිලි JPG හෝ PNG ඡායාරූපයක් තෝරන්න."],
   ["This is the Owner’s own account. Travelly does not receive this money. After sending, add the bank reference and a photo of the receipt.", "இது உரிமையாளரின் சொந்தக் கணக்கு. இந்தப் பணத்தை Travelly பெறுவதில்லை. அனுப்பிய பின் வங்கி குறிப்பு எண்ணையும் ரசீதின் புகைப்படத்தையும் சேர்க்கவும்.", "මෙය හිමිකරුගේම ගිණුමයි. මෙම මුදල් Travelly ට නොලැබේ. යැවූ පසු බැංකු යොමු අංකය සහ රිසිට්පතේ ඡායාරූපය එක් කරන්න."],
   ["View receipt", "ரசீதைப் பார்", "රිසිට්පත බලන්න"],
-  ["Your receipt was sent. The Owner will confirm when the money reaches their account.", "உங்கள் ரசீது அனுப்பப்பட்டது. பணம் அவர்கள் கணக்கை அடைந்ததும் உரிமையாளர் உறுதிப்படுத்துவார்.", "ඔබේ රිසිට්පත යවා ඇත. මුදල් ඔවුන්ගේ ගිණුමට ලැබුණු විට හිමිකරු තහවුරු කරනු ඇත."]
+  ["Your receipt was sent. The Owner will confirm when the money reaches their account.", "உங்கள் ரசீது அனுப்பப்பட்டது. பணம் அவர்கள் கணக்கை அடைந்ததும் உரிமையாளர் உறுதிப்படுத்துவார்.", "ඔබේ රිසිට්පත යවා ඇත. මුදල් ඔවුන්ගේ ගිණුමට ලැබුණු විට හිමිකරු තහවුරු කරනු ඇත."],
+  ["Commission you owe: {value0}", "நீங்கள் செலுத்த வேண்டிய கமிஷன்: {value0}", "ඔබ ගෙවිය යුතු කොමිස්: {value0}"],
+  ["Send the commission to this Travelly bank account:", "கமிஷனை இந்த Travelly வங்கிக் கணக்குக்கு அனுப்புங்கள்:", "කොමිස් මුදල මෙම Travelly බැංකු ගිණුමට යවන්න:"]
 ]
 
 export const messages = { ...landing, ...generated, ...trips, ...Object.fromEntries(rows.map(([en, ta, si]) => [en, { ta, si }])) }

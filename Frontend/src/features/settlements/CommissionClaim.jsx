@@ -5,6 +5,7 @@ import {Field} from '../owner/OwnerRates'
 import Chip from '../../components/ui/Chip'
 import {money} from '../passenger/TicketCancel'
 import {formatDateTime} from '../../i18n/dateTime.js'
+import {BankDetailsCard} from '../booking/BankTransfer'
 
 /* Owner: "I paid the commission". The Owner picks the cash payments they paid commission for and types the bank reference
    (POST /owners/me/commission-claims). Nothing is settled here: the Admin checks the bank and confirms, and only then does the
@@ -16,6 +17,7 @@ export default function CommissionClaim(){
   const rows=data?.commission_due||[]
   if(!rows.length&&!message)return null
   const cur=data?.currency||'LKR'
+  const owed=rows.reduce((sum,r)=>sum+Number(r.commission_amount||0),0)
   const chosen=rows.filter(r=>selected.has(r.id)),total=chosen.reduce((sum,r)=>sum+Number(r.commission_amount||0),0)
   const toggle=id=>setSelected(c=>{const n=new Set(c);n.has(id)?n.delete(id):n.add(id);return n})
   const toggleAll=()=>setSelected(c=>c.size===rows.length?new Set():new Set(rows.map(r=>r.id)))
@@ -30,6 +32,9 @@ export default function CommissionClaim(){
   return <div className="tk-pane">
     <h4 className="rp-h">{t('I paid my commission')}</h4>
     <p className="tk-line">{t('Pay Travelly by bank transfer, then tell us the bank reference. Travelly checks the money arrived and confirms.')}</p>
+    {data?.admin_bank&&rows.length>0&&<><p className="tk-line"><strong>{t('Commission you owe: {value0}',{value0:money(cur,owed)})}</strong></p>
+      <p className="tk-line">{t('Send the commission to this Travelly bank account:')}</p>
+      <BankDetailsCard bank={data.admin_bank}/></>}
     {message&&<p className="tk-line" role="status">{message}</p>}
     {error&&<p className="tk-line is-warn" role="alert">{error}</p>}
     <div className="tk-rows">{rows.map(r=><article className="tk-row" key={r.id}>

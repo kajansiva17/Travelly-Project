@@ -185,7 +185,13 @@ def admin_settlements(request: Request, user=Depends(admin), db: Session = Depen
 @router.get('/owners/me/settlements')
 def my_settlements(request: Request, user=Depends(current), db: Session = Depends(get_db)):
     require_role(db, user, 'OWNER')
-    return settlement_for(db, user.id, request.app.state.settings)
+    out = settlement_for(db, user.id, request.app.state.settings)
+    cfg = request.app.state.settings
+    # Travelly's bank account is shown only to a signed-in Owner who owes commission, and only when it is set in .env.
+    bank = {'bank_name': cfg.admin_bank_name.strip(), 'branch': cfg.admin_bank_branch.strip(),
+            'account_name': cfg.admin_bank_account_name.strip(), 'account_number': cfg.admin_bank_account_number.strip()}
+    out['admin_bank'] = {k: v for k, v in bank.items() if v} if out.get('commission_due') and bank['account_number'] and bank['account_name'] else None
+    return out
 
 
 def locked_payments(db, owner_id, ids, status):

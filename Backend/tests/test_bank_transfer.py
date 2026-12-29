@@ -131,3 +131,21 @@ def test_method_rules_without_a_database():
     assert effective_methods(['CASH', 'BANK'], SimpleNamespace(category='PRIVATE_HIRE', settings={'allowed_methods': ['CASH']})) == ['CASH']
     assert owner_methods({}) == ['ONLINE'] and owner_methods({'payment_mode': 'CASH_ONLY'}) == ['CASH']
     assert owner_methods({'payment_mode': 'ONLINE_ONLY', 'payment_methods': ['BANK', 'CASH']}) == ['CASH', 'BANK']
+
+
+def test_travelly_bank_account_is_shown_only_to_an_owner_who_owes_commission(client, completed, monkeypatch):
+    assert set_methods(client, completed, ['CASH', 'BANK']).status_code == 200
+    with client.app.state.sessions() as db:
+        service = db.get(ServiceType, completed.ctx.service_id)
+        service.settings = {**service.settings, 'commission_percent': '10.00'}
+        db.commit()
+    monkeypatch.setattr(client.app.state.settings, 'admin_bank_account_name', 'Travelly Admin')
+    monkeypatch.setattr(client.app.state.settings, 'admin_bank_account_number', '9988776655')
+    mine = lambda: client.get('/api/v1/owners/me/settlements', headers=bearer(completed.ctx.owner)).json()
+    assert mine()['admin_bank'] is None                       # nothing owed yet
+    sent = send(client, completed).json()
+    assert client.post(f"/api/v1/payments/{sent['id']}/bank-decision", headers=bearer(completed.ctx.owner), json={'received': True}).status_code == 200
+    seen = mine()
+    assert seen['commission_due'] and seen['admin_bank']['account_number'] == '9988776655' and seen['admin_bank']['account_name'] == 'Travelly Admin'
+    monkeypatch.setattr(client.app.state.settings, 'admin_bank_account_number', '')
+    assert mine()['admin_bank'] is None                       # not set in .env: nothing is shown

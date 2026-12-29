@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     commission_free_days: int = Field(default=14, ge=1, le=60)
     commission_block_days: int = Field(default=18, ge=2, le=90)
     reminder_email_enabled: bool = False
+    # Where Owners send the commission they owe (owner decision, 30 Dec 2026). Set in .env; shown only to a signed-in Owner who owes commission.
+    admin_bank_name: str = ''
+    admin_bank_branch: str = ''
+    admin_bank_account_name: str = ''
+    admin_bank_account_number: str = ''
     # Road alerts (owner decisions 12 Nov 2026): minutes an alert stays up per type, relevance radius, and how many
     # nearby Drivers' answers change its status.
     road_alert_minutes_police_presence: int = Field(default=60, ge=5, le=1440)
