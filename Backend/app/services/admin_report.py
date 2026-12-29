@@ -27,6 +27,16 @@ PROBLEMS = {'PAYHERE_REFUND_FAILED': 'PayHere refused: retry or refund in the Pa
             'PAYHERE_REQUESTED': 'Sent to PayHere, no answer yet: check the portal'}
 
 
+
+def owner_collected(payment):
+    """Money the Owner collected themselves (cash, or a bank transfer straight to the Owner): Travelly is owed the commission."""
+    return payment.payment_method == 'CASH' or payment.provider_name == 'OWNER_BANK'
+
+
+def owner_collected_sql():
+    return or_(Payment.payment_method == 'CASH', Payment.provider_name == 'OWNER_BANK')
+
+
 def build(db, year, month, moment=None):
     from app.api.routers.settlement_api import payable_share, refunded
     from app.services.refunds import REFUNDS
@@ -61,11 +71,11 @@ def build(db, year, month, moment=None):
             fee = payment.commission_amount or ZERO
             bucket['commission'] += fee
             bucket['owner_share'] += payable_share(db, payment)
-            if payment.payment_method == 'CASH':
+            if owner_collected(payment):
                 commission_cash += fee
             else:
                 commission_online += fee
-        if payment.payment_method == 'CASH':
+        if owner_collected(payment):
             cash_in += payment.amount
         else:
             online += payment.amount
@@ -82,7 +92,7 @@ def build(db, year, month, moment=None):
         Payment.owner_settlement_status == 'COMMISSION_DUE')) or ZERO
     waiting = db.scalars(select(Payment).where(Payment.transaction_type.in_(REFUNDS), Payment.status.in_(('PENDING', 'PROCESSING', 'FAILED')))).all()
     cash_month_due = db.scalar(select(func.coalesce(func.sum(Payment.commission_amount), 0)).where(
-        Payment.transaction_type == 'PAYMENT', Payment.payment_method == 'CASH', Payment.owner_settlement_status == 'COMMISSION_DUE', *in_month)) or ZERO
+        Payment.transaction_type == 'PAYMENT', owner_collected_sql(), Payment.owner_settlement_status == 'COMMISSION_DUE', *in_month)) or ZERO
 
     # 3. People ----------------------------------------------------------------------------------------
     people = []

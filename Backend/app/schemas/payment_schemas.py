@@ -87,17 +87,49 @@ class CashReceipt(Strict):
         return value
 
 
+class BankDetails(Strict):
+    """Where Passengers send a bank transfer: the Owner's own account (shown only to a Passenger who chooses bank transfer)."""
+    bank_name: str = Field(min_length=2, max_length=80)
+    branch: Optional[str] = Field(None, min_length=1, max_length=80)
+    account_name: str = Field(min_length=2, max_length=100)
+    account_number: str = Field(min_length=5, max_length=30, pattern=r'^[0-9A-Za-z -]+$')
+
+
 class PaymentOptions(Strict):
-    """The Owner's choice per vehicle service: accept cash at the end of the trip or not (owner decision, 11 Nov 2026)."""
+    """The Owner's choice per vehicle service: how Passengers can pay (CASH, BANK, ONLINE). Older callers send payment_mode / cash_accepted."""
     expected_version: int = Field(ge=1)
     cash_accepted: Optional[bool] = None   # older callers: true = online and cash
     payment_mode: Optional[Literal['ONLINE_ONLY', 'CASH_ONLY', 'ONLINE_AND_CASH']] = None
+    payment_methods: Optional[list[Literal['CASH', 'BANK', 'ONLINE']]] = Field(None, min_length=1, max_length=3)
+    bank: Optional[BankDetails] = None
 
     @model_validator(mode='after')
     def one_choice(self):
-        if self.cash_accepted is None and self.payment_mode is None:
+        if self.cash_accepted is None and self.payment_mode is None and self.payment_methods is None and self.bank is None:
             raise ValueError('Choose how Passengers can pay.')
+        if self.payment_methods is not None and len(set(self.payment_methods)) != len(self.payment_methods):
+            raise ValueError('Each payment method can be listed once.')
         return self
+
+
+class AllowedMethods(Strict):
+    """Admin: which payment methods Owners of this service type may offer."""
+    expected_version: int = Field(ge=1)
+    allowed_methods: list[Literal['CASH', 'BANK', 'ONLINE']] = Field(min_length=1, max_length=3)
+
+    @model_validator(mode='after')
+    def cash_stays(self):
+        if len(set(self.allowed_methods)) != len(self.allowed_methods):
+            raise ValueError('Each payment method can be listed once.')
+        if 'CASH' not in self.allowed_methods:
+            raise ValueError('Cash always stays allowed, so a service can always be paid.')
+        return self
+
+
+class BankDecision(Strict):
+    """The Owner says the transfer reached their account, or that it did not."""
+    received: bool
+    note: Optional[str] = Field(None, min_length=1, max_length=300)
 
 
 class TicketCash(Strict):

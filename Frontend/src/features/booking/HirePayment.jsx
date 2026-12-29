@@ -6,6 +6,7 @@ import Chip from '../../components/ui/Chip'
 import InfoTip from '../../components/ui/InfoTip'
 import TicketPayment,{newKey} from '../passenger/TicketPayment'
 import {correctAmount} from '../../services/fieldErrors.js'
+import {BankConfirm,BankPay,ReceiptView} from './BankTransfer'
 
 // Private-hire payment panel (Payments contract 03P, section D). Everything is drawn from
 // GET /bookings/{id}/payment-summary; after every answer the summary is read again.
@@ -71,12 +72,20 @@ export default function HirePayment({bookingId,passengerUserId,userId,returned,a
   if(error&&!summary)return <div className="bc-card pay-card"><ErrorNotice error={error}/><div className="tk-bar"><button type="button" className="ui-button ui-button-secondary" onClick={()=>read().catch(setError)}>{t('Try again')}</button></div></div>
   if(!summary)return <p role="status">{t('Loading payment…')}</p>
   const isPassenger=!asCollector&&passengerUserId===userId,isCollector=asCollector||summary.collector_user_id===userId
-  const paid=summary.payment_status==='PAID',cash=summary.cash,awaiting=summary.payment_status==='CASH_AWAITING_CONFIRMATION'
-  const chip=paid?<Chip tone="success">{t('Paid')}</Chip>:awaiting?<Chip tone="info" icon="clock">{t('Cash waiting for confirmation')}</Chip>:summary.payment_status==='PENDING'?<Chip tone="info" icon="clock">{t('Payment pending')}</Chip>:summary.payment_status==='FAILED'?<Chip tone="danger" icon="alert">{t('Payment failed')}</Chip>:summary.payment_due?<Chip tone="muted">{t('Payment due')}</Chip>:<Chip tone="muted" icon="clock">{t('Not due yet')}</Chip>
+  const paid=summary.payment_status==='PAID',cash=summary.cash,awaiting=summary.payment_status==='CASH_AWAITING_CONFIRMATION',bankWait=summary.payment_status==='BANK_AWAITING_CONFIRMATION',bankRefused=summary.payment_status==='FAILED'&&summary.bank?.failure_code==='BANK_NOT_RECEIVED'
+  const chip=paid?<Chip tone="success">{t('Paid')}</Chip>:bankWait?<Chip tone="info" icon="clock">{t('Bank transfer waiting for the Owner')}</Chip>:awaiting?<Chip tone="info" icon="clock">{t('Cash waiting for confirmation')}</Chip>:summary.payment_status==='PENDING'?<Chip tone="info" icon="clock">{t('Payment pending')}</Chip>:summary.payment_status==='FAILED'?<Chip tone="danger" icon="alert">{t('Payment failed')}</Chip>:summary.payment_due?<Chip tone="muted">{t('Payment due')}</Chip>:<Chip tone="muted" icon="clock">{t('Not due yet')}</Chip>
   const reload=()=>read().catch(setError)
   const head=<p className="tk-line">{chip} {summary.amount_due&&!paid&&<strong>{money(summary.currency,summary.amount_due)}</strong>}</p>
 
   if(paid)return <div className="bc-card pay-card">{head}<p className="tk-line">{t('This booking is paid.')} {summary.latest_payment?.payment_reference&&<strong>{summary.latest_payment.payment_reference}</strong>}</p></div>
+  // bank transfer sent: the Owner checks the bank statement and confirms
+  if(bankWait){
+    const isOwner=summary.owner_user_id===userId
+    return <div className="bc-card pay-card">{head}<ErrorNotice error={error}/>
+      {isOwner?<><p className="tk-line" role="status">{t('The Passenger says they sent the money to your bank account. Check your bank statement, then confirm.')}</p><BankConfirm summary={summary} onDone={reload}/></>
+        :<><p className="tk-line" role="status">{isPassenger?t('Your receipt was sent. The Owner will confirm when the money reaches their account.'):t('The Passenger sent a bank transfer. Waiting for the Owner to confirm.')}</p>
+          {isPassenger&&summary.bank?.has_receipt&&<ReceiptView paymentId={summary.bank.payment_id}/>}</>}</div>
+  }
   if(!summary.payment_due&&!awaiting)return <div className="bc-card pay-card">{head}<p className="tk-line">{t('Payment opens when the trip is completed.')}</p><ErrorNotice error={error}/></div>
 
   // cash waiting for the other side
@@ -92,14 +101,19 @@ export default function HirePayment({bookingId,passengerUserId,userId,returned,a
       {isCollector&&summary.cash_accepted&&<CashConfirm summary={summary} side="collector" onDone={reload}/>}</div>
   }
   // The Owner may take online only, cash only, or both (owner decision, 25 Nov 2026).
-  const onlineOk=summary.online_accepted!==false,cashOk=Boolean(summary.cash_accepted),choose=onlineOk&&cashOk,payMode=!onlineOk?'cash':mode
+  const onlineOk=summary.online_accepted!==false,cashOk=Boolean(summary.cash_accepted),bankOk=Boolean(summary.bank_accepted&&summary.bank_details)
+  const options=[onlineOk&&'online',cashOk&&'cash',bankOk&&'bank'].filter(Boolean),choose=options.length>1,payMode=options.includes(mode)?mode:(options[0]||'cash')
   // hand the summary to the shared Pay flow as a booking-shaped object
   const asBooking={id:summary.booking_id,status:summary.booking_status,currency:summary.currency,total_amount:summary.amount_due,payment_status:summary.payment_status,latest_payment:summary.latest_payment,payment_provider:summary.payment_provider,payment_method:summary.payment_method,payer_details_required:summary.payer_details_required}
   return <div className="bc-card pay-card"><p className="tk-line"><strong>{t('Trip completed. Total: LKR {value0}',{value0:summary.amount_due})}</strong></p>{head}
+    {bankRefused&&<p className="tk-line is-warn" role="alert">{t('The Owner did not find your bank transfer. Check your bank and send the receipt again, or pay another way.')}{summary.bank?.failure_message?` ${summary.bank.failure_message}`:''}</p>}
     {choose&&<div className="tk-bar" role="group" aria-label={t('How do you want to pay?')}><strong className="tk-line">{t('How do you want to pay?')}</strong>
-      <Chip tone="info" selected={mode==='online'} onClick={()=>setMode('online')}>{t('Pay online')}</Chip>
-      <Chip tone="info" selected={mode==='cash'} onClick={()=>setMode('cash')}>{t('Pay in cash')}</Chip></div>}
-    {payMode==='cash'&&cashOk
+      {onlineOk&&<Chip tone="info" selected={payMode==='online'} onClick={()=>setMode('online')}>{t('Pay online')}</Chip>}
+      {cashOk&&<Chip tone="info" selected={payMode==='cash'} onClick={()=>setMode('cash')}>{t('Pay in cash')}</Chip>}
+      {bankOk&&<Chip tone="info" selected={payMode==='bank'} onClick={()=>setMode('bank')}>{t('Bank transfer')}</Chip>}</div>}
+    {payMode==='bank'&&bankOk
+      ?<BankPay summary={summary} onDone={reload}/>
+      :payMode==='cash'&&cashOk
       ?<><p className="tk-line">{t('Pay the Driver in cash at the end of the trip. Then both of you confirm here and the booking is marked paid.')} <InfoTip>{t('The booking is paid only after you and the Driver both confirm.')}</InfoTip></p>
         <CashConfirm summary={summary} side="passenger" onDone={reload}/></>
       :<TicketPayment hire booking={asBooking} refresh={read} returned={returned}/>}

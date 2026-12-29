@@ -13,6 +13,7 @@ import {daysOpenMessage,nothingTakenOut,owesCommission,stageChip} from '../settl
 import AdminList,{Facts} from './AdminList'
 import {fieldErrors,fieldErrorMap,settlementIds} from '../../services/fieldErrors.js'
 import {codeEnglish,codeLabel} from '../../i18n/codeLabels.js'
+import {BankConfirm} from '../booking/BankTransfer'
 
 /* Admin payments and Owner settlement (Payments contract 03P, section F).
    F1 totals and the payments list, F2 the Owners Travelly owes or is owed by, F3 record a payout after the bank transfer,
@@ -132,13 +133,14 @@ function OwnerSettlement({owner,onChanged}){
 }
 
 export default function AdminPayments(){
-  const [tab,setTab]=useState(0),[payments,setPayments]=useState(null),[owners,setOwners]=useState(null),[error,setError]=useState(null),[filter,setFilter]=useState(''),[overdue,setOverdue]=useState(false)
+  const [tab,setTab]=useState(0),[payments,setPayments]=useState(null),[owners,setOwners]=useState(null),[error,setError]=useState(null),[filter,setFilter]=useState(''),[overdue,setOverdue]=useState(false),[banks,setBanks]=useState(null)
   const loadPayments=()=>api('/admin/payments',{cache:'no-store'}).then(r=>{setPayments(r);setError(null)}).catch(setError)
   const loadOwners=(only=overdue)=>api('/admin/owner-settlements'+(only?'?overdue=true':''),{cache:'no-store'}).then(r=>{setOwners(r.items||[]);setError(null)}).catch(setError)
-  useEffect(()=>{loadPayments()},[])
+  const loadBanks=()=>api('/admin/bank-transfers',{cache:'no-store'}).then(r=>{setBanks(r.items||[]);setError(null)}).catch(setError)
+  useEffect(()=>{loadPayments();loadBanks()},[])
   useEffect(()=>{setOwners(null);loadOwners(overdue)},[overdue])
-  const changed=()=>{loadOwners(overdue);loadPayments()}
-  const tabs=[['Totals','chart'],['Payments','wallet'],['Owner settlements','users']].map(([name,icon],i)=>({label:t(name),icon,active:tab===i,onClick:()=>setTab(i)}))
+  const changed=()=>{loadOwners(overdue);loadPayments();loadBanks()}
+  const tabs=[['Totals','chart'],['Payments','wallet'],['Owner settlements','users'],['Bank transfers','wallet']].map(([name,icon],i)=>({label:t(name),icon,active:tab===i,onClick:()=>setTab(i)}))
   const base={heading:t('Payments'),icon:'wallet',tabs,error,info:t('Money Travelly holds for an Owner is paid out only after the trip. Record a payout after you make the bank transfer.')}
   if(tab===0){
     const totals=payments?.totals
@@ -153,6 +155,15 @@ export default function AdminPayments(){
       detailTitle={r=>r.payment_reference}
       detail={r=><Facts cols={3} entries={[[t('Booking'),r.booking_reference||'—'],[t('Type'),label(r.transaction_type)],[t('Status'),label(r.status)],[t('Amount'),money(r.currency,r.amount)],[t('Commission'),r.commission_amount?money(r.currency,r.commission_amount):'—'],[t('Owner share'),r.owner_net_amount?money(r.currency,r.owner_net_amount):'—'],
         [t('Settlement'),settlementChip(r.owner_settlement_status)[1]||'—'],[t('Method'),label(r.payment_method)],[t('Captured'),when(r.captured_at)],[t('Payable from'),when(r.owner_payable_at)],[t('Paid out'),when(r.owner_paid_at)],[t('Provider reference'),r.provider_reference||'—']]}/>}/>
+  }
+  if(tab===3){
+    return <AdminList {...base} title={t('Bank transfers')} items={banks} empty={t('No bank transfers are waiting.')}
+      row={r=>({key:r.id,title:`${r.payment_reference} · ${money(r.currency,r.amount)}`,meta:`${t('Bank reference')} ${r.bank_reference||'—'} · ${when(r.created_at)}`,status:r.status==='FAILED'?t('Owner says not received'):t('Waiting for the Owner'),tone:r.status==='FAILED'?'danger':'info'})}
+      detailTitle={r=>r.payment_reference}
+      detail={r=><div className="tk-pane"><Facts cols={3} entries={[[t('Amount'),money(r.currency,r.amount)],[t('Bank reference'),r.bank_reference||'—'],[t('Status'),r.status==='FAILED'?t('Owner says not received'):t('Waiting for the Owner')],[t('Commission'),r.commission_amount?money(r.currency,r.commission_amount):'—']]}/>
+        {r.failure_message&&<p className="tk-line">{t('Owner note')}: {r.failure_message}</p>}
+        <p className="tk-line">{t('Open the receipt. If it shows the transfer to the Owner’s account, you can confirm it.')}</p>
+        <BankConfirm admin summary={{currency:r.currency,amount_due:r.amount,bank:{payment_id:r.id,bank_reference:r.bank_reference,has_receipt:r.has_receipt}}} onDone={async()=>{await loadBanks();await loadPayments()}}/></div>}/>
   }
   return <AdminList {...base} title={t('Owner settlements')} items={owners} empty={overdue?t('No Owner has overdue commission.'):t('No Owner has anything payable, owed or waiting for review.')}
     filters={<Chip tone="info" selected={overdue} onClick={()=>setOverdue(v=>!v)}>{t('Commission overdue')}</Chip>} filterCols={4}

@@ -20,6 +20,28 @@ function LongExample({commission,multi,fee}){
   return <>{line(t('1 service day'),commission)}{line(t('2 or more service days'),String(multi).trim()===''?commission:multi)}</>
 }
 
+// Which payment methods Owners of this service may offer (owner decision, 30 Dec 2026). Cash always stays on. Ticket starts with cash only.
+const METHOD_NAMES={CASH:'Cash',BANK:'Bank transfer',ONLINE:'Online'}
+function MethodsForm({row,onSaved,onConflict}){
+  const [methods,setMethods]=useState(row.allowed_methods||['CASH']),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
+  const toggle=m=>{if(m==='CASH')return;setMessage('');setMethods(list=>list.includes(m)?list.filter(x=>x!==m):[...list,m])}
+  async function save(){
+    setBusy(true);setMessage('')
+    try{onSaved(await api(`/admin/service-types/${row.id}/payment-methods`,{method:'PATCH',body:JSON.stringify({expected_version:row.version,allowed_methods:['CASH','BANK','ONLINE'].filter(m=>methods.includes(m))})}))}
+    catch(error){
+      if(error.code==='VERSION_CONFLICT'){onConflict();return}
+      if(error.code==='PAYMENT_PROVIDER_UNAVAILABLE')setMessage(t('Online payment needs a connected payment provider first.'))
+      else setMessage(error.message||t('The settings could not be saved. Please try again.'))
+    }finally{setBusy(false)}
+  }
+  return <div className="flow-wizard-form tk-pane"><p className="tk-line"><strong>{t('Payment methods Owners may offer')}</strong></p>
+    <div className="pay-mode" role="group" aria-label={t('Payment methods Owners may offer')}>
+      {['CASH','BANK','ONLINE'].map(m=><button key={m} type="button" role="checkbox" aria-checked={methods.includes(m)} className={'pay-mode-btn'+(methods.includes(m)?' is-on':'')} disabled={busy||m==='CASH'} onClick={()=>toggle(m)}>{t(METHOD_NAMES[m])}</button>)}</div>
+    <p className="tk-line">{t('Cash is always allowed. Owners see only the methods you turn on here. A change applies to new payments only.')}</p>
+    {message&&<p className="tk-line is-warn" role="alert">{message}</p>}
+    <div className="flow-actions"><span/><button type="button" className="ui-button ui-button-primary" disabled={busy} onClick={save}>{busy?t('Saving…'):t('Save payment methods')}</button></div></div>
+}
+
 function PaymentForm({row,onSaved,onConflict}){
   const longDistance=row.supports_multi_day_commission===true
   const [provider,setProvider]=useState(row.payment_provider),[commission,setCommission]=useState(row.commission_percent||''),[fee,setFee]=useState(row.gateway_fee_percent||''),[multi,setMulti]=useState(row.multi_day_commission_percent||'')
@@ -61,7 +83,7 @@ export default function AdminPaymentSettings({base}){
   const saved=row=>{setItems(list=>(list||[]).map(item=>item.id===row.id?{...item,...row}:item));setNotice(t('Payment settings saved.'))}
   const conflict=()=>{setNotice(t('Changed by someone else — the list was reloaded. Check the values and save again.'));load()}
   return <AdminList {...base} title={t('Payment settings')} error={error||base.error} notice={notice} items={items} empty={t('No services found.')}
-    row={item=>({key:item.id,title:item.name,meta:`${item.payment_provider==='PAYHERE'?'PayHere':t('Sandbox')} · ${t('Commission')} ${item.commission_percent}%${item.supports_multi_day_commission&&item.multi_day_commission_percent!=null?` (${t('2 or more service days')}: ${item.multi_day_commission_percent}%)`:''} · ${t('Gateway fee')} ${item.gateway_fee_percent}%`,status:item.is_active?t('ACTIVE'):t('INACTIVE'),tone:item.is_active?'success':'muted'})}
+    row={item=>({key:item.id,title:item.name,meta:`${(item.allowed_methods||[]).map(m=>t(METHOD_NAMES[m])).join(' + ')} · ${item.payment_provider==='PAYHERE'?'PayHere':t('Sandbox')} · ${t('Commission')} ${item.commission_percent}%${item.supports_multi_day_commission&&item.multi_day_commission_percent!=null?` (${t('2 or more service days')}: ${item.multi_day_commission_percent}%)`:''} · ${t('Gateway fee')} ${item.gateway_fee_percent}%`,status:item.is_active?t('ACTIVE'):t('INACTIVE'),tone:item.is_active?'success':'muted'})}
     detailTitle={item=>item.name} detailLabel="Edit"
-    detail={item=><PaymentForm key={`${item.id}-${item.version}`} row={item} onSaved={saved} onConflict={conflict}/>}/>
+    detail={item=><><MethodsForm key={`m-${item.id}-${item.version}`} row={item} onSaved={saved} onConflict={conflict}/><PaymentForm key={`${item.id}-${item.version}`} row={item} onSaved={saved} onConflict={conflict}/></>}/>
 }

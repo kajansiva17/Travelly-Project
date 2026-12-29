@@ -23,8 +23,8 @@ import json
 from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import UUID, uuid4
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -40,16 +40,19 @@ from app.models.payment_models import Payment
 from app.models.rate_models import ServiceType, VehicleService
 from app.models.review_models import Vehicle
 from app.models.seat_models import BookingTraveller, ScheduledTripSeat
-from app.schemas.payment_schemas import CashReceipt, CheckoutRequest, PaymentIntentRequest, PaymentOptions, PaymentSettings, SandboxOutcome, TicketCash
-from app.services.payment_mode import cash_ok, mode_of, online_ok, payment_mode
+from app.schemas.payment_schemas import AllowedMethods, BankDecision, CashReceipt, CheckoutRequest, PaymentIntentRequest, PaymentOptions, PaymentSettings, SandboxOutcome, TicketCash
+from app.services import payment_receipts
+from app.services.payment_mode import METHODS, admin_methods, bank_details, legacy_mode, methods_for, owner_methods, payment_mode, service_row
 from app.services.pricing_scope import long_distance
 from app.services.payment_providers import PAYHERE, SANDBOX, payment_settings, provider_for, providers, service_days, split
 from app.services.refunds import queue_refund
 
 router = APIRouter(prefix='/api/v1', tags=['Payments'])
 OPEN = ('PENDING', 'PROCESSING')
-WAITING = OPEN + ('CASH_AWAITING_CONFIRMATION',)  # any payment still in flight blocks a second one
+BANK_WAIT = 'BANK_AWAITING_CONFIRMATION'
+WAITING = OPEN + ('CASH_AWAITING_CONFIRMATION', BANK_WAIT)  # any payment still in flight blocks a second one
 HIRED = ('PRIVATE_HIRE', 'RENTAL')  # paid after the trip is completed
+OWNER_BANK = 'OWNER_BANK'  # provider_name of a bank transfer paid straight to the Owner
 ALL_PROVIDERS = {'SANDBOX': SANDBOX, 'PAYHERE': PAYHERE}  # for reading old payments and webhooks, even if not offered now
 
 
@@ -69,6 +72,8 @@ def payment_out(payment, full=False):
            'status': payment.status, 'version': payment.version, 'created_at': payment.created_at.isoformat(),
            'captured_at': payment.captured_at.isoformat() if payment.captured_at else None,
            'failure_code': payment.failure_code, 'failure_message': payment.failure_message}
+    if payment.payment_method == 'BANK' and payment.provider_name == OWNER_BANK:
+        out.update({'bank_reference': payment.provider_reference, 'has_receipt': payment.receipt_uploaded_at is not None})
     if full:
         fee = None
         if payment.commission_amount is not None and payment.owner_net_amount is not None:
@@ -122,7 +127,7 @@ def payer_for(provider, user, details):
 
 
 def cash_accepted(db, booking):
-    return cash_ok(payment_mode(db, booking.vehicle_id, booking.service_type_id))
+    return 'CASH' in methods_for(db, booking.vehicle_id, booking.service_type_id)
 
 
 def finished_trip(db, booking):
@@ -148,13 +153,22 @@ def payment_view(db, booking, viewer):
         cash = {'payment_id': str(latest.id), 'status': latest.status,
                 'passenger_confirmed': settled or latest.created_by == booking.passenger_user_id,
                 'collector_confirmed': settled or (trip is not None and latest.created_by == trip.driver_user_id)}
+    methods = methods_for(db, booking.vehicle_id, booking.service_type_id)
+    row = service_row(db, booking.vehicle_id, booking.service_type_id)
+    bank = None
+    if latest is not None and latest.payment_method == 'BANK' and latest.provider_name == OWNER_BANK:
+        bank = {'payment_id': str(latest.id), 'status': latest.status, 'bank_reference': latest.provider_reference,
+                'has_receipt': latest.receipt_uploaded_at is not None, 'failure_code': latest.failure_code, 'failure_message': latest.failure_message}
     return {'payment_status': booking.payment_status_snapshot, 'amount_due': format(booking.total_amount, '.2f') if due and booking.total_amount is not None else None,
             'currency': booking.currency, 'payment_due': due,
             'payment_provider': provider.name if provider else None, 'payment_method': provider.methods[0] if provider else None,
             'payer_details_required': provider.payer_required(passenger) if provider else [],
-            'payment_mode': payment_mode(db, booking.vehicle_id, booking.service_type_id),
-            'online_accepted': online_ok(payment_mode(db, booking.vehicle_id, booking.service_type_id)),
-            'cash_accepted': cash_accepted(db, booking), 'cash_collection_stage': 'END',
+            'payment_mode': payment_mode(db, booking.vehicle_id, booking.service_type_id), 'payment_methods': methods,
+            'online_accepted': 'ONLINE' in methods, 'bank_accepted': 'BANK' in methods,
+            'bank_details': bank_details(row.owner_terms if row else None) if 'BANK' in methods and viewer.id in (booking.passenger_user_id, booking.owner_user_id) else None,
+            'bank': bank,
+            'owner_user_id': str(booking.owner_user_id) if booking.owner_user_id else None,
+            'cash_accepted': 'CASH' in methods, 'cash_collection_stage': 'END',
             'collector_user_id': str(trip.driver_user_id) if trip and trip.driver_user_id else None,
             'cash': cash, 'latest_payment': None if latest is None else {
                 'id': str(latest.id), 'payment_reference': latest.payment_reference, 'status': latest.status,
@@ -201,9 +215,12 @@ def create_intent(booking_id: UUID, body: PaymentIntentRequest, user=Depends(cur
     if Decimal(body.amount) != booking.total_amount or body.currency != booking.currency:
         raise ApiError(422, 'PAYMENT_AMOUNT_MISMATCH', 'Pay the full amount shown.',
                        [{'field': 'amount', 'message': f'{format(booking.total_amount, ".2f")} {booking.currency}'}])
-    if not online_ok(payment_mode(db, booking.vehicle_id, booking.service_type_id)):
+    if 'ONLINE' not in methods_for(db, booking.vehicle_id, booking.service_type_id):
         db.commit()
-        raise ApiError(409, 'ONLINE_NOT_ACCEPTED', 'The Owner accepts cash only for this vehicle. Pay in cash.')
+        raise ApiError(409, 'ONLINE_NOT_ACCEPTED', 'Online payment is not available for this vehicle. Pay in cash or by bank transfer.')
+    if get_settings().environment == 'production' and provider_for(db.get(ServiceType, booking.service_type_id)) in (None, SANDBOX):
+        db.commit()
+        raise ApiError(409, 'PAYMENT_PROVIDER_UNAVAILABLE', 'Online payment is not available right now.')
     service = db.get(ServiceType, booking.service_type_id)
     provider = provider_for(service)
     if provider is None:
@@ -418,12 +435,12 @@ def ticket_cash(booking_id: UUID, body: TicketCash, user=Depends(current), db: S
         if replay.booking_id != booking.id:
             raise ApiError(409, 'IDEMPOTENCY_KEY_REUSED', 'This request key was already used for another payment.')
         return JSONResponse(status_code=200, content={**payment_out(replay), 'booking_status': booking.status})
-    if booking.payment_status_snapshot in ('PAID', 'CASH_AWAITING_CONFIRMATION') or booking.status == 'CONFIRMED':
+    if booking.payment_status_snapshot in ('PAID', 'CASH_AWAITING_CONFIRMATION', BANK_WAIT) or booking.status == 'CONFIRMED':
         db.commit()
         raise ApiError(409, 'BOOKING_ALREADY_PAID', 'This booking is already confirmed.')
     if not cash_accepted(db, booking):
         db.commit()
-        raise ApiError(409, 'CASH_NOT_ACCEPTED', 'The Owner does not take cash for this vehicle. Pay online instead.')
+        raise ApiError(409, 'CASH_NOT_ACCEPTED', 'Cash is not accepted for this vehicle.')
     seats = hold_is_active(db, booking)
     if not seats:
         db.commit()
@@ -467,6 +484,168 @@ def ticket_cash(booking_id: UUID, body: TicketCash, user=Depends(current), db: S
     return JSONResponse(status_code=201, content={**payment_out(payment), 'booking_status': booking.status})
 
 
+# --------------------------------------------------------------------------- Bank transfer straight to the Owner (owner decision, 30 Dec 2026)
+
+def tell_action(db, recipient, booking, title, body, payment):
+    db.add(Notification(recipient_user_id=recipient, booking_id=booking.id, scheduled_trip_id=booking.current_scheduled_trip_id,
+                        notification_type='PAYMENT', channel='IN_APP', title=title, body=body, action_required=True,
+                        action_payload={'booking_id': str(booking.id), 'payment_id': str(payment.id)}, status='QUEUED'))
+
+
+@router.post('/bookings/{booking_id}/bank-transfer', status_code=201)
+def bank_transfer(booking_id: UUID, request: Request, amount: str = Form(...), currency: str = Form(..., pattern=r'^[A-Z]{3}$'),
+                  bank_reference: str = Form(..., min_length=4, max_length=60, pattern=r'^[A-Za-z0-9 ./_-]+$'),
+                  idempotency_key: str = Form(..., min_length=8, max_length=40, pattern=r'^[A-Za-z0-9_-]+$'),
+                  receipt: UploadFile = File(...), user=Depends(current), db: Session = Depends(get_db)):
+    """The Passenger sent the money to the Owner's bank account and uploads the bank reference and a receipt photo.
+    Private hire / rental: only after the trip is completed. Ticket (only when the Admin allows it): the seats are booked at once, like cash."""
+    booking = db.get(Booking, booking_id)
+    if not booking or booking.passenger_user_id != user.id or booking.booking_type not in ('TICKET_HIRE',) + HIRED:
+        raise ApiError(404, 'BOOKING_NOT_FOUND', 'Booking not found.')
+    ticket = booking.booking_type == 'TICKET_HIRE'
+    stored_key = f'{user.id.hex}:{idempotency_key}'
+    moment = now()
+    if ticket:
+        lock_trip(db, booking.current_scheduled_trip_id)
+        release_expired(db, booking.current_scheduled_trip_id, moment)
+    booking = lock_booking(db, booking.id)
+    replay = db.scalar(select(Payment).where(Payment.idempotency_key == stored_key))
+    if replay:
+        db.commit()
+        if replay.booking_id != booking.id:
+            raise ApiError(409, 'IDEMPOTENCY_KEY_REUSED', 'This request key was already used for another payment.')
+        return JSONResponse(status_code=200, content={**payment_out(replay), 'booking_status': booking.status})
+    if booking.payment_status_snapshot in ('PAID', 'CASH_AWAITING_CONFIRMATION', BANK_WAIT):
+        db.commit()
+        raise ApiError(409, 'BOOKING_ALREADY_PAID', 'This booking is already paid or waiting for the Owner.')
+    if 'BANK' not in methods_for(db, booking.vehicle_id, booking.service_type_id):
+        db.commit()
+        raise ApiError(409, 'BANK_NOT_ACCEPTED', 'Bank transfer is not accepted for this vehicle.')
+    if Decimal(amount) != booking.total_amount or currency != booking.currency:
+        db.commit()
+        raise ApiError(422, 'PAYMENT_AMOUNT_MISMATCH', 'Send the full amount shown.',
+                       [{'field': 'amount', 'message': f'{format(booking.total_amount, ".2f")} {booking.currency}'}])
+    seats = None
+    if ticket:
+        retry = booking.status == 'CONFIRMED' and booking.payment_status_snapshot == 'FAILED'   # the Owner said "not received"; the Passenger sends proof again
+        if booking.status == 'CONFIRMED' and not retry:
+            db.commit()
+            raise ApiError(409, 'BOOKING_ALREADY_PAID', 'This booking is already confirmed.')
+        if not retry:
+            seats = hold_is_active(db, booking)
+            if not seats:
+                db.commit()
+                if booking.status == 'CANCELLED':
+                    raise ApiError(410, 'HOLD_EXPIRED', 'The seat hold has ended. Choose your seats again.')
+                raise ApiError(409, 'HOLD_NOT_ACTIVE', 'This booking has no active seat hold.')
+    elif booking.status != 'COMPLETED':
+        db.commit()
+        raise ApiError(409, 'PAYMENT_NOT_DUE', 'Payment opens when the trip is completed.')
+    waiting = db.scalar(select(Payment.id).where(Payment.booking_id == booking.id, Payment.transaction_type == 'PAYMENT', Payment.status.in_(WAITING)))
+    if waiting:
+        db.commit()
+        raise ApiError(409, 'PAYMENT_IN_PROGRESS', 'A payment for this booking is already in progress.', [{'field': 'payment_id', 'message': str(waiting)}])
+    payment = Payment(payment_reference='PAY-' + uuid4().hex[:20].upper(), booking_id=booking.id, payee_owner_user_id=booking.owner_user_id,
+                      transaction_type='PAYMENT', payment_method='BANK', provider_name=OWNER_BANK, provider_reference=bank_reference.strip(),
+                      idempotency_key=stored_key, amount=booking.total_amount, currency=booking.currency, status=BANK_WAIT,
+                      receipt_uploaded_at=moment, created_by=user.id, updated_by=user.id)
+    db.add(payment)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, 'IDEMPOTENCY_KEY_REUSED', 'This request key was already used.') from None
+    try:
+        payment_receipts.save(request.app.state.settings, payment.id, receipt)   # nothing is kept if the photo is bad
+    except ApiError:
+        db.rollback()
+        raise
+    for seat in seats or []:
+        seat.seat_status = 'BOOKED'
+        seat.booked_booking_id = booking.id
+        seat.held_by_booking_id = None
+        seat.hold_expires_at = None
+        touch(seat); seat.updated_by = user.id
+    if ticket:
+        booking.status = 'CONFIRMED'
+        booking.confirmed_at = booking.confirmed_at or moment
+    booking.payment_status_snapshot = BANK_WAIT
+    touch(booking); booking.updated_by = user.id
+    tell(db, booking.passenger_user_id, booking, 'PAYMENT', 'Receipt sent',
+         f'Your receipt for {format(payment.amount, ".2f")} {payment.currency} was sent to the Owner. They will confirm when the money reaches their account.')
+    if booking.owner_user_id:
+        tell_action(db, booking.owner_user_id, booking, 'Bank transfer to confirm',
+                    f'A Passenger says they sent {format(payment.amount, ".2f")} {payment.currency} to your bank account (booking {booking.booking_reference}). '
+                    'Check your bank statement, then confirm.', payment)
+    db.commit()
+    return {**payment_out(payment), 'booking_status': booking.status}
+
+
+@router.post('/payments/{payment_id}/bank-decision')
+def bank_decision(payment_id: UUID, body: BankDecision, user=Depends(current), db: Session = Depends(get_db)):
+    """The Owner (or an Admin who has seen the receipt) says the transfer arrived or did not."""
+    payment = db.get(Payment, payment_id)
+    booking = db.get(Booking, payment.booking_id) if payment else None
+    reviewer = is_admin(db, user)
+    if not payment or not booking or payment.payment_method != 'BANK' or payment.provider_name != OWNER_BANK \
+            or (user.id != booking.owner_user_id and not reviewer):
+        raise ApiError(404, 'PAYMENT_NOT_FOUND', 'Payment not found.')
+    booking = lock_booking(db, booking.id)
+    payment = lock_payment(db, payment_id)
+    disputed = payment.status == 'FAILED' and payment.failure_code == 'BANK_NOT_RECEIVED' and reviewer and body.received
+    if payment.status != BANK_WAIT and not disputed:
+        db.commit()
+        if (payment.status == 'PAID') == body.received and payment.status in ('PAID', 'FAILED'):
+            return payment_out(payment, True)   # the same answer again
+        raise ApiError(409, 'PAYMENT_NOT_WAITING', 'This bank transfer was already answered.')
+    moment = now()
+    if body.received:
+        commission, _, net = split(payment.amount, db.get(ServiceType, booking.service_type_id), 0, service_days(booking))
+        payment.status = 'PAID'
+        payment.failure_code = payment.failure_message = None
+        payment.authorized_at = payment.created_at
+        payment.captured_at = moment
+        payment.commission_amount = commission
+        payment.owner_net_amount = net
+        payment.owner_settlement_status = 'COMMISSION_DUE' if commission > 0 else 'CASH_COLLECTED'   # the Owner holds the money; Travelly is owed the commission
+        booking.payment_status_snapshot = 'PAID'
+        title, text = 'Payment confirmed', f'The Owner confirmed {format(payment.amount, ".2f")} {payment.currency} for booking {booking.booking_reference}.'
+    else:
+        payment.status = 'FAILED'
+        payment.failure_code = 'BANK_NOT_RECEIVED'
+        payment.failure_message = body.note
+        booking.payment_status_snapshot = 'FAILED'
+        title, text = 'Transfer not received', (f'The Owner did not find your transfer of {format(payment.amount, ".2f")} {payment.currency} '
+                                                f'(booking {booking.booking_reference}). Check your bank and send the receipt again, or contact Travelly support.')
+    touch(payment); payment.updated_by = user.id
+    touch(booking); booking.updated_by = user.id
+    tell(db, booking.passenger_user_id, booking, 'PAYMENT', title, text)
+    if user.id != booking.owner_user_id and booking.owner_user_id:
+        tell(db, booking.owner_user_id, booking, 'PAYMENT', title, 'An Admin answered this bank transfer after checking the receipt.')
+    db.commit()
+    return payment_out(payment, True)
+
+
+@router.get('/payments/{payment_id}/receipt')
+def bank_receipt(payment_id: UUID, request: Request, user=Depends(current), db: Session = Depends(get_db)):
+    payment = db.get(Payment, payment_id)
+    booking = db.get(Booking, payment.booking_id) if payment else None
+    if not payment or not booking or payment.receipt_uploaded_at is None or \
+            (user.id not in (booking.passenger_user_id, booking.owner_user_id) and not is_admin(db, user)):
+        raise ApiError(404, 'RECEIPT_NOT_FOUND', 'No receipt was uploaded for this payment.')
+    return Response(content=payment_receipts.read(request.app.state.settings, payment.id), media_type='image/jpeg',
+                    headers={'Cache-Control': 'no-store', 'Content-Disposition': 'inline; filename="receipt.jpg"'})
+
+
+@router.get('/admin/bank-transfers')
+def admin_bank_transfers(user=Depends(admin), db: Session = Depends(get_db)):
+    """Bank transfers that wait for the Owner, or that the Owner said did not arrive (open the receipt to judge)."""
+    rows = db.scalars(select(Payment).where(Payment.payment_method == 'BANK', Payment.provider_name == OWNER_BANK, Payment.transaction_type == 'PAYMENT',
+                                            (Payment.status == BANK_WAIT) | ((Payment.status == 'FAILED') & (Payment.failure_code == 'BANK_NOT_RECEIVED')))
+                      .order_by(Payment.created_at.desc()).limit(200)).all()
+    return {'items': [{**payment_out(p, True), 'owner_user_id': str(p.payee_owner_user_id) if p.payee_owner_user_id else None} for p in rows]}
+
+
 # --------------------------------------------------------------------------- 70 cash receipts (private hire, END only)
 
 @router.post('/bookings/{booking_id}/cash-receipts')
@@ -505,9 +684,9 @@ def cash_receipt(booking_id: UUID, body: CashReceipt, user=Depends(current), db:
             db.commit()
             raise ApiError(409, 'BOOKING_ALREADY_PAID', 'This booking is already paid.')
         waiting = db.scalar(select(Payment.id).where(Payment.booking_id == booking.id, Payment.transaction_type == 'PAYMENT',
-                                                     Payment.status.in_(OPEN)))
+                                                     Payment.status.in_(OPEN + (BANK_WAIT,))))
         if waiting:
-            raise ApiError(409, 'PAYMENT_IN_PROGRESS', 'An online payment for this booking is already in progress.',
+            raise ApiError(409, 'PAYMENT_IN_PROGRESS', 'Another payment for this booking is already in progress.',
                            [{'field': 'payment_id', 'message': str(waiting)}])
         current_cash = Payment(payment_reference='PAY-' + uuid4().hex[:20].upper(), booking_id=booking.id,
                                payee_owner_user_id=booking.owner_user_id, transaction_type='PAYMENT', payment_method='CASH',
@@ -603,20 +782,38 @@ def update_payment_options(vehicle_id: UUID, service_type_id: UUID, body: Paymen
         raise ApiError(404, 'VEHICLE_SERVICE_NOT_FOUND', 'Save this service and its prices first.')
     if row.version != body.expected_version:
         raise ApiError(409, 'VERSION_CONFLICT', 'This service changed. Reload before saving.')
-    mode = body.payment_mode or ('ONLINE_AND_CASH' if body.cash_accepted else 'ONLINE_ONLY')
+    terms = dict(row.owner_terms or {})
+    if body.payment_methods is not None:
+        methods = [m for m in METHODS if m in body.payment_methods]
+    elif body.payment_mode is not None or body.cash_accepted is not None:
+        legacy = body.payment_mode or ('ONLINE_AND_CASH' if body.cash_accepted else 'ONLINE_ONLY')
+        methods = [m for m, on in (('ONLINE', legacy != 'CASH_ONLY'), ('CASH', legacy != 'ONLINE_ONLY')) if on]
+        if 'BANK' in owner_methods(terms) and 'CASH' in methods:
+            methods = [m for m in METHODS if m in methods + ['BANK']]
+    else:
+        methods = owner_methods(terms)
+    if body.bank is not None:
+        terms['bank'] = body.bank.model_dump(exclude_none=True)
+    if 'BANK' in methods and not bank_details(terms):
+        raise ApiError(422, 'BANK_DETAILS_REQUIRED', 'Enter your bank details to accept bank transfers.',
+                       [{'field': 'bank', 'message': 'Bank name, account name and account number are required.'}])
+    mode = legacy_mode(methods)
     stage = 'BOARDING' if service.category == 'TICKET_HIRE' else 'END'   # a Ticket seat is paid to the Driver when the Passenger gets on
-    row.owner_terms = {**(row.owner_terms or {}), 'payment_mode': mode, 'cash': {'accepted': cash_ok(mode), 'collection_stage': stage}}
+    row.owner_terms = {**terms, 'payment_methods': methods, 'payment_mode': mode, 'cash': {'accepted': 'CASH' in methods, 'collection_stage': stage}}
     touch(row); row.updated_by = user.id
     db.commit()
+    shown = methods_for(db, vehicle.id, service_type_id)
     return {'vehicle_id': str(vehicle.id), 'service_type_id': str(service_type_id), 'version': row.version,
-            'payment_mode': mode, 'online_accepted': online_ok(mode), 'cash_accepted': cash_ok(mode), 'cash_collection_stage': stage}
+            'payment_mode': mode, 'payment_methods': methods, 'offered_methods': shown, 'admin_allowed_methods': admin_methods(service),
+            'bank': bank_details(row.owner_terms), 'online_accepted': 'ONLINE' in shown, 'cash_accepted': 'CASH' in shown, 'cash_collection_stage': stage}
 
 
 # --------------------------------------------------------------------------- Admin payment settings (service_types.settings)
 
 def settings_out(row, settings=None):
     return {'id': str(row.id), 'code': row.code, 'name': row.name, 'category': row.category, 'is_active': row.is_active,
-            'version': row.version, **payment_settings(row), 'supports_multi_day_commission': long_distance(row), 'available_providers': sorted(providers(settings))}
+            'version': row.version, **payment_settings(row), 'supports_multi_day_commission': long_distance(row), 'available_providers': sorted(providers(settings)),
+            'allowed_methods': admin_methods(row)}
 
 
 @router.get('/admin/payment-settings')
@@ -664,4 +861,27 @@ def update_payment_settings(service_id: UUID, body: PaymentSettings, request: Re
                                        previous_status=None, new_status=None, previous_version=before, new_version=row.version,
                                        full_reason=None, previous_decision_evidence={'settings': old},
                                        trace_id=request.state.trace_id)
+    return settings_out(row, request.app.state.settings)
+
+
+@router.patch('/admin/service-types/{service_id}/payment-methods')
+def update_allowed_methods(service_id: UUID, body: AllowedMethods, request: Request, user=Depends(admin), db: Session = Depends(get_db)):
+    """Which payment methods Owners of this service type may offer. Ticket starts with cash only; the Admin turns bank transfer on when ready."""
+    with request.app.state.audit.coordinated():
+        locked_authority(db, request, user, user.id)
+        row = db.scalar(select(ServiceType).where(ServiceType.id == service_id).with_for_update().execution_options(populate_existing=True))
+        if not row:
+            raise ApiError(404, 'SERVICE_NOT_FOUND', 'Service not found.')
+        if row.version != body.expected_version:
+            raise ApiError(409, 'VERSION_CONFLICT', 'Service configuration changed. Reload before saving.')
+        if 'ONLINE' in body.allowed_methods and get_settings().environment == 'production' and provider_for(row) in (None, SANDBOX):
+            raise ApiError(422, 'PAYMENT_PROVIDER_UNAVAILABLE', 'Online payment needs a connected payment provider first.',
+                           [{'field': 'allowed_methods', 'message': 'No live provider is connected.'}])
+        before, old = row.version, json.loads(json.dumps(row.settings or {}))
+        row.settings = {**(row.settings or {}), 'allowed_methods': [m for m in METHODS if m in body.allowed_methods]}
+        touch(row)
+        row.updated_by = user.id
+        request.app.state.audit.commit(db, actor=user.id, target={'resource': 'service_types', 'id': str(row.id)},
+                                       previous_status=None, new_status=None, previous_version=before, new_version=row.version,
+                                       full_reason=None, previous_decision_evidence={'settings': old}, trace_id=request.state.trace_id)
     return settings_out(row, request.app.state.settings)

@@ -38,6 +38,7 @@ payments_table = Table('payments', Base.metadata,
     Column('failure_message', Text, nullable=True),
     Column('commission_claim_reference', String(200), nullable=True),
     Column('commission_claimed_at', DateTime(timezone=True), nullable=True),
+    Column('receipt_uploaded_at', DateTime(timezone=True), nullable=True),
 )
 
 

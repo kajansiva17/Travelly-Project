@@ -22,7 +22,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from app.api.routers.api import current, require_role, touch
 from app.api.routers.review_api import admin, locked_authority
@@ -130,8 +130,8 @@ def admin_payments(user=Depends(admin), db: Session = Depends(get_db)):
     paid = (Payment.transaction_type == 'PAYMENT', Payment.status.in_(('PAID', 'PARTIALLY_REFUNDED', 'REFUNDED')))
     return {'items': [row_out(r, books.get(r.booking_id)) for r in rows], 'totals': {
         'currency': 'LKR',
-        'collected_online': money(total(db, *paid, Payment.payment_method != 'CASH')),
-        'collected_cash': money(total(db, *paid, Payment.payment_method == 'CASH')),
+        'collected_online': money(total(db, *paid, Payment.payment_method != 'CASH', or_(Payment.provider_name.is_(None), Payment.provider_name != 'OWNER_BANK'))),
+        'collected_cash': money(total(db, *paid, or_(Payment.payment_method == 'CASH', Payment.provider_name == 'OWNER_BANK'))),
         'refunded': money(total(db, Payment.transaction_type.in_(REFUNDS), Payment.status == 'PAID')),
         'refunds_waiting': money(total(db, Payment.transaction_type.in_(REFUNDS), Payment.status.in_(('PENDING', 'PROCESSING')))),
         'commission_earned': money(total(db, *paid, column=Payment.commission_amount)),

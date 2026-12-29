@@ -168,7 +168,7 @@ def create_app(settings=None, engine=None, store=None):
                     limit, seconds = (30, 900)
                 group = 'profile' if request.url.path in ('/api/v1/users/me', '/api/v1/users/me/roles') else name
                 review_path = request.url.path.startswith(('/api/v1/admin/', '/api/v1/documents'))
-                multipart = request.method == 'POST' and (request.url.path == '/api/v1/documents' or (request.url.path.startswith('/api/v1/vehicles/') and name=='photos') or (request.url.path.startswith('/api/v1/trips/') and name=='odometer-photo'))
+                multipart = request.method == 'POST' and (request.url.path == '/api/v1/documents' or (request.url.path.startswith('/api/v1/vehicles/') and name=='photos') or (request.url.path.startswith('/api/v1/trips/') and name=='odometer-photo') or (request.url.path.startswith('/api/v1/bookings/') and name=='bank-transfer'))
                 social_upload = request.method == 'POST' and request.url.path == '/api/v1/social/posts'
                 multipart = multipart or social_upload
                 if review_path:
