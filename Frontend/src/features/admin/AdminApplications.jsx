@@ -28,6 +28,7 @@ export default function AdminApplications() {
   const [search, setSearch] = useState('')
   const [preview, setPreview] = useState(null)
   const [action, setAction] = useState(null)
+  const [msgOpen, setMsgOpen] = useState(false), [msgText, setMsgText] = useState(''), [msgBusy, setMsgBusy] = useState(false), [msgDone, setMsgDone] = useState(false)
   const [reviewNext, setReviewNext] = useState(null)
   const nextReviewHeading = useRef(null)
   const [reason, setReason] = useState('')
@@ -104,6 +105,14 @@ export default function AdminApplications() {
     } finally { inflight.current = false; setBusy(false) }
   }
 
+  async function sendMessage() {
+    if (msgBusy || !msgText.trim()) return
+    setMsgBusy(true); setError(null)
+    try { await api(`/admin/role-requests/${roleId}/message`, { method: 'POST', body: JSON.stringify({ message: msgText.trim() }) }); setMsgText(''); setMsgOpen(false); setMsgDone(true) }
+    catch (err) { accessFailure(err); setError(err) }
+    finally { setMsgBusy(false) }
+  }
+
   function choose(kind, record, decision) {
     setReviewNext(null)
     setAction({ kind, id: record.id, version: record.version, decision, label: kind === 'role' ? record.role_code : record.document_type })
@@ -153,6 +162,11 @@ export default function AdminApplications() {
       {app.approval_status === 'PENDING' && data.approval_readiness && <div className="tk-bar" aria-label={t("Application review checklist")}><strong className="tk-line">{data.approval_readiness.ready ? t('Ready for your decision') : t('Review the application documents')}</strong>
         {(data.approval_readiness.requirements || []).map(item => <span key={item.label} className="tk-chips"><Chip tone={item.ready ? 'success' : 'danger'} icon={item.ready ? undefined : 'alert'}>{t(item.label)}</Chip><InfoTip>{t(item.message)}{item.action ? ' ' + t(item.action) : ''}</InfoTip></span>)}</div>}
       <p id="approval-blocked" className="tk-line is-warn">{app.approval_status === 'PENDING' && data.approval_readiness?.ready === false ? t('Approval blocked: complete the required document reviews above. Each document must be approved and current before Owner or Driver approval.') : null}</p>
+      <div className="tk-pane">{!msgOpen ? <button type="button" className="ui-button ui-button-secondary" onClick={() => { setMsgOpen(true); setMsgDone(false) }}>{t("Message applicant")}</button>
+        : <><Field label="Message to the applicant" help="They get it as a notification. Say exactly what is missing or unclear."><textarea value={msgText} maxLength={1000} rows={3} onChange={event => setMsgText(event.target.value)} disabled={msgBusy}/></Field>
+          <small className="tk-line">{msgText.trim().length}{t("/1000 characters")}</small>
+          <div className="flow-actions"><button type="button" className="ui-button ui-button-secondary" disabled={msgBusy} onClick={() => { setMsgOpen(false); setMsgText('') }}>{t("Cancel")}</button><button type="button" className="ui-button ui-button-primary" disabled={msgBusy || !msgText.trim()} onClick={sendMessage}>{msgBusy ? t('Sending…') : t('Send message')}</button></div></>}
+        {msgDone && <p className="success-banner" role="status">{t("Message sent to the applicant.")}</p>}</div>
       <div className="flow-actions"><Link className="ui-button ui-button-secondary" to="/admin/applications">{t("Back to queue")}</Link><button type="button" className="ui-button ui-button-secondary review-refresh" disabled={busy || loading} onClick={load}>{t("Refresh application")}</button>{decisionBar}</div>
     </>
     : <>

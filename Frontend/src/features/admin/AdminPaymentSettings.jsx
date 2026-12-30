@@ -24,10 +24,16 @@ function LongExample({commission,multi,fee}){
 const METHOD_NAMES={CASH:'Cash',BANK:'Bank transfer',ONLINE:'Online'}
 function MethodsForm({row,onSaved,onConflict}){
   const [methods,setMethods]=useState(row.allowed_methods||['CASH']),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
-  const toggle=m=>{if(m==='CASH')return;setMessage('');setMethods(list=>list.includes(m)?list.filter(x=>x!==m):[...list,m])}
+  const [note,setNote]=useState('')
+  const toggle=m=>{
+    if(m==='CASH')return
+    const on=!methods.includes(m)
+    setMessage('');setNote(on?t('{value0} turned on. Press Save to keep it.',{value0:t(METHOD_NAMES[m])}):t('{value0} turned off. Press Save to keep it.',{value0:t(METHOD_NAMES[m])}))
+    setMethods(list=>on?[...list,m]:list.filter(x=>x!==m))
+  }
   async function save(){
-    setBusy(true);setMessage('')
-    try{onSaved(await api(`/admin/service-types/${row.id}/payment-methods`,{method:'PATCH',body:JSON.stringify({expected_version:row.version,allowed_methods:['CASH','BANK','ONLINE'].filter(m=>methods.includes(m))})}))}
+    setBusy(true);setMessage('');setNote('')
+    try{onSaved(await api(`/admin/service-types/${row.id}/payment-methods`,{method:'PATCH',body:JSON.stringify({expected_version:row.version,allowed_methods:['CASH','BANK','ONLINE'].filter(m=>methods.includes(m))})}));setNote(t('Payment methods saved.'))}
     catch(error){
       if(error.code==='VERSION_CONFLICT'){onConflict();return}
       if(error.code==='PAYMENT_PROVIDER_UNAVAILABLE')setMessage(t('Online payment needs a connected payment provider first.'))
@@ -36,9 +42,10 @@ function MethodsForm({row,onSaved,onConflict}){
   }
   return <div className="flow-wizard-form tk-pane"><p className="tk-line"><strong>{t('Payment methods Owners may offer')}</strong></p>
     <div className="pay-mode" role="group" aria-label={t('Payment methods Owners may offer')}>
-      {['CASH','BANK','ONLINE'].map(m=><button key={m} type="button" role="checkbox" aria-checked={methods.includes(m)} className={'pay-mode-btn'+(methods.includes(m)?' is-on':'')} disabled={busy||m==='CASH'} onClick={()=>toggle(m)}>{t(METHOD_NAMES[m])}</button>)}</div>
+      {['CASH','BANK','ONLINE'].map(m=><button key={m} type="button" role="checkbox" aria-checked={methods.includes(m)} className={'pay-mode-btn'+(methods.includes(m)?' is-on':'')} disabled={busy||m==='CASH'} onClick={()=>toggle(m)}>{t(METHOD_NAMES[m])}{' · '}{methods.includes(m)?t('On'):t('Off')}</button>)}</div>
     <p className="tk-line">{t('Cash is always allowed. Owners see only the methods you turn on here. A change applies to new payments only.')}</p>
     {message&&<p className="tk-line is-warn" role="alert">{message}</p>}
+    {note&&!message&&<p className="tk-line" role="status">{note}</p>}
     <div className="flow-actions"><span/><button type="button" className="ui-button ui-button-primary" disabled={busy} onClick={save}>{busy?t('Saving…'):t('Save payment methods')}</button></div></div>
 }
 
@@ -85,5 +92,5 @@ export default function AdminPaymentSettings({base}){
   return <AdminList {...base} title={t('Payment settings')} error={error||base.error} notice={notice} items={items} empty={t('No services found.')}
     row={item=>({key:item.id,title:item.name,meta:`${(item.allowed_methods||[]).map(m=>t(METHOD_NAMES[m])).join(' + ')} · ${item.payment_provider==='PAYHERE'?'PayHere':t('Sandbox')} · ${t('Commission')} ${item.commission_percent}%${item.supports_multi_day_commission&&item.multi_day_commission_percent!=null?` (${t('2 or more service days')}: ${item.multi_day_commission_percent}%)`:''} · ${t('Gateway fee')} ${item.gateway_fee_percent}%`,status:item.is_active?t('ACTIVE'):t('INACTIVE'),tone:item.is_active?'success':'muted'})}
     detailTitle={item=>item.name} detailLabel="Edit"
-    detail={item=><><MethodsForm key={`m-${item.id}-${item.version}`} row={item} onSaved={saved} onConflict={conflict}/><PaymentForm key={`${item.id}-${item.version}`} row={item} onSaved={saved} onConflict={conflict}/></>}/>
+    detail={item=><><MethodsForm key={`m-${item.id}`} row={item} onSaved={saved} onConflict={conflict}/><PaymentForm key={`${item.id}-${item.version}`} row={item} onSaved={saved} onConflict={conflict}/></>}/>
 }

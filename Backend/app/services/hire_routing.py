@@ -73,6 +73,11 @@ class HireRouting:
     def unavailable(self, exc):
         """The ROUTING_UNAVAILABLE error. Outside production the provider's own answer is appended so a developer sees the real cause on screen."""
         message = 'A trustworthy route price is unavailable. Please try again or request an Owner quote.'
+        # The provider answers 404 / code 2010 when a chosen point has no road within its snap limit (a pin dropped in a field or on the sea).
+        # Trying again cannot help, so say what to do. The snap limit itself is never widened: a fare is only given for a point on the road network.
+        response = getattr(exc, 'response', None)
+        if getattr(response, 'status_code', None) == 404 and '"code":2010' in (getattr(response, 'text', '') or '').replace(' ', ''):
+            message = 'We could not find a road near one of your places. Move the map pin onto a road, or choose a nearby town, and try again.'
         if getattr(self.settings, 'environment', 'production') != 'production': message += ' [dev detail: ' + why(exc)[:260] + ']'
         return ApiError(503, 'ROUTING_UNAVAILABLE', message)
 

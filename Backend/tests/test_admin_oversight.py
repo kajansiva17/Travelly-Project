@@ -17,6 +17,4 @@ def test_every_admin_oversight_page_answers_from_prd_tables(client, held):
     assert report['payments_collected_lkr'] == '3000.00' and report['bookings_confirmed'] >= 1
     types = api(client, boss, 'get', '/admin/vehicle-types').json()['items']
     assert types and all(t['vehicles'] >= 1 and t['status'] == 'ACTIVE' for t in types)
-    manual = api(client, boss, 'get', '/admin/manual-fulfilment-events').json()
-    assert manual['items'] == []
     assert api(client, held['owner'], 'get', '/admin/workflow/payments').status_code == 403

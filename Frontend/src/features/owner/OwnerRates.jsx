@@ -91,7 +91,7 @@ export function PlaceSearch({ label, value, onChange, querySeed = '', compact: c
     }, 350)
     return () => clearTimeout(timer)
   }, [query, value])
-  return <div className="rate-place"><Field label={label} help="Search and select the actual location; names alone do not establish coverage." compact={compact}>{compact ? <PlaceInputBox type="search" name={name} value={value ? value.label : query} onChange={e => { onChange(null); setQuery(e.target.value); setResults([]) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (query.trim().length >= 3) search() } }} required placeholder={t("Town, address or landmark")} autoComplete="off" button={!value && <button type="button" className="place-find" aria-label={t('Find location')} title={t('Find location')} disabled={busy || query.trim().length < 3} onClick={search}><Icon name={busy ? 'clock' : 'search'} size={18}/></button>}/> : <input type="search" name={name} value={value ? value.label : query} onChange={e => { onChange(null); setQuery(e.target.value); setResults([]) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (query.trim().length >= 3) search() } }} required placeholder={t("Town, address or landmark")} autoComplete="off"/>}</Field>{!value && !compact && <button className="button outline" type="button" disabled={busy || query.trim().length < 3} onClick={search}>{busy ? t('Finding locations…') : t('Find location')}</button>}{results.length > 0 && <ul aria-label={t("{value0} results", {value0: label})}>{results.map(place => <li key={place.token}><button type="button" onClick={() => { onChange(place); setQuery(''); setResults([]) }}>{place.label}</button></li>)}</ul>}{value && <small className="rate-location-selected">{t("Location selected")}</small>}{!busy && results.length === 0 && query.length >= 3 && !error && <small>{t("Choose Find location to see matching places.")}</small>}{error && <p className="field-error" role="alert">{t(error)}</p>}{gps && <div className="place-gps"><button type="button" className="place-gps-btn is-gps" disabled={locating} onClick={fromGps}><Icon name="pin" size={18}/><span>{locating ? t('Locating you…') : t('Use my current location')}</span></button><button type="button" className="place-gps-btn" onClick={() => setMapOpen(open => !open)}><Icon name="globe" size={18}/><span>{mapOpen ? t('Hide map') : t('Pick on map')}</span></button></div>}{hint && <p className="field-error" role="alert">{t(hint)}</p>}{gps && mapOpen && <PlaceMapPicker onPick={place => { onChange(place); setQuery(''); setResults([]) }} start={here || value}/>}</div>
+  return <div className="rate-place"><Field label={label} help="Search and select the actual location; names alone do not establish coverage." compact={compact}>{compact ? <PlaceInputBox type="search" name={name} value={value ? value.label : query} onChange={e => { onChange(null); setQuery(e.target.value); setResults([]) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (query.trim().length >= 3) search() } }} required placeholder={t("Town, address or landmark")} autoComplete="off" button={!value && <button type="button" className="place-find" aria-label={t('Find location')} title={t('Find location')} disabled={busy || query.trim().length < 3} onClick={search}><Icon name={busy ? 'clock' : 'search'} size={18}/></button>}/> : <input type="search" name={name} value={value ? value.label : query} onChange={e => { onChange(null); setQuery(e.target.value); setResults([]) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (query.trim().length >= 3) search() } }} required placeholder={t("Town, address or landmark")} autoComplete="off"/>}</Field>{!value && !compact && <button className="button outline" type="button" disabled={busy || query.trim().length < 3} onClick={search}>{busy ? t('Finding locations…') : t('Find location')}</button>}{results.length > 0 && <ul aria-label={t("{value0} results", {value0: label})}>{results.map(place => <li key={place.token}><button type="button" onClick={() => { onChange(place); setQuery(''); setResults([]) }}>{place.label}</button></li>)}</ul>}{value && <small className="rate-location-selected">{t("Location selected")}</small>}{!busy && results.length === 0 && query.length >= 3 && !error && <small>{t("Choose Find location to see matching places.")}</small>}{error && <p className="field-error" role="alert">{t(error)}</p>}{gps && <div className="place-gps"><button type="button" className="place-gps-btn is-gps" disabled={locating} onClick={fromGps}><Icon name="pin" size={18}/><span>{locating ? t('Locating you…') : t('Use my current location')}</span></button><button type="button" className="place-gps-btn" onClick={() => setMapOpen(open => !open)}><Icon name="globe" size={18}/><span>{mapOpen ? t('Hide map') : t('Pick on map')}</span></button></div>}{hint && <p className="field-error" role="alert">{t(hint)}</p>}{gps && mapOpen && <PlaceMapPicker onPick={place => { onChange(place); setQuery(''); setResults([]) }} onDone={() => setMapOpen(false)} start={here || value}/>}</div>
 }
 
 export function AreaEditor({ label, value, onChange }) {
@@ -141,7 +141,7 @@ export function RateForm({ initial, onSave, onPreview, saveLabel = 'Save reusabl
       if (problems.length) { const err = new Error('Review the highlighted rate fields.'); err.fields = problems.map(p => ({ field: `rules.${p.index}.${p.field}`, message: p.message })); throw err }
       setMessage((await onSave(prepared)).message)
     }
-    catch (err) { setError(err); const failed = fieldErrors(err).map(f => /^rules\.(\d+)/.exec(f.field)).find(Boolean); if (failed) setActive(Number(failed[1])) }
+    catch (err) { setError(err);  const failed = fieldErrors(err).map(f => /^rules\.(\d+)/.exec(f.field)).find(Boolean); if (failed) setActive(Number(failed[1])) }
     finally { setBusy(false) }
   }
   async function showPreview(event) {
@@ -187,8 +187,8 @@ export function CashSwitch({vehicle,service,saved,onSaved,allowNew=false,allowed
   const ready=allowNew||Boolean(saved&&saved.version>0)
   const shown=['CASH','BANK','ONLINE'].filter(m=>allowed.includes(m))
   const [methods,setMethods]=useState(()=>methodsOf(saved).filter(m=>allowed.includes(m))),[bank,setBank]=useState(()=>({bank_name:'',branch:'',account_name:'',account_number:'',...(saved?.bank||{})}))
-  const [state,setState]=useState('idle'),[message,setMessage]=useState('')
-  const toggle=m=>{setState('idle');setMethods(list=>list.includes(m)?list.filter(x=>x!==m):[...list,m])}
+  const [state,setState]=useState('idle'),[message,setMessage]=useState(''),[dirty,setDirty]=useState(false)
+  const toggle=m=>{setState('idle');setDirty(true);setMethods(list=>list.includes(m)?list.filter(x=>x!==m):[...list,m])}
   async function save(){
     const chosen=methods.length?methods:['CASH']
     if(chosen.includes('BANK')&&(!bank.bank_name.trim()||!bank.account_name.trim()||bank.account_number.trim().length<5)){setState('error');setMessage(t('Enter your bank name, account name and account number.'));return}
@@ -197,7 +197,7 @@ export function CashSwitch({vehicle,service,saved,onSaved,allowNew=false,allowed
       const body={expected_version:saved?.version||1,payment_methods:chosen,...(chosen.includes('BANK')?{bank:Object.fromEntries(Object.entries(bank).map(([k,v])=>[k,v.trim()]).filter(([,v])=>v))}:{})}
       const result=await api(`/vehicles/${vehicle}/services/${service}/payment-options`,{method:'PATCH',body:JSON.stringify(body)})
       setMethods(result.payment_methods.filter(m=>allowed.includes(m)))
-      onSaved({...(saved||{service_type_id:service}),version:result.version,payment_mode:result.payment_mode,payment_methods:result.payment_methods,bank:result.bank,cash_accepted:result.cash_accepted});setState('saved')
+      onSaved({...(saved||{service_type_id:service}),version:result.version,payment_mode:result.payment_mode,payment_methods:result.payment_methods,bank:result.bank,cash_accepted:result.cash_accepted});setState('saved');setDirty(false)
     }catch(error){
       setState('error');const code=error.code
       if(code==='VERSION_CONFLICT'){setMessage(t('These rates changed in another window. They were reloaded, so try the switch again.'));api(`/vehicles/${vehicle}/services`).then(r=>{const row=(r.items||[]).find(x=>x.service_type_id===service);if(row)onSaved(row)}).catch(()=>{})}
@@ -207,17 +207,18 @@ export function CashSwitch({vehicle,service,saved,onSaved,allowNew=false,allowed
       else setMessage(error.message||t('The change could not be saved. Please try again.'))
     }
   }
-  const setField=name=>e=>{setState('idle');setBank(b=>({...b,[name]:e.target.value}))}
+  const setField=name=>e=>{setState('idle');setDirty(true);setBank(b=>({...b,[name]:e.target.value}))}
   return <div className="tk-cash-row pay-mode-row"><span className="pay-mode-title">{t('How can Passengers pay?')} <InfoTip>{t('Cash: the Passenger pays the Driver in cash. Bank transfer: the Passenger sends the money to your bank account and uploads the receipt, then you confirm. Online: paid in the app. You owe Travelly the commission for cash and bank transfers.')}</InfoTip></span>
     <div className="pay-mode" role="group" aria-label={t('How can Passengers pay?')}>
       {shown.map(m=><button key={m} type="button" role="checkbox" aria-checked={methods.includes(m)} disabled={!ready||state==='saving'} className={'pay-mode-btn'+(methods.includes(m)?' is-on':'')} onClick={()=>toggle(m)}>{t(METHOD_LABELS[m])}</button>)}
     </div>
     {methods.includes('BANK')&&<div className="bank-form" style={{display:'grid',gap:8,marginTop:8}}>
       <p className="tk-line">{t('Passengers see these details only when they choose bank transfer.')}</p>
-      <label className="tk-line">{t('Bank')}<input value={bank.bank_name} maxLength={80} onChange={setField('bank_name')}/></label>
-      <label className="tk-line">{t('Branch')}<input value={bank.branch} maxLength={80} onChange={setField('branch')}/></label>
-      <label className="tk-line">{t('Account name')}<input value={bank.account_name} maxLength={100} onChange={setField('account_name')}/></label>
-      <label className="tk-line">{t('Account number')}<input value={bank.account_number} maxLength={30} inputMode="numeric" onChange={setField('account_number')}/></label></div>}
+      <Field label="Bank"><input name="bank_name" value={bank.bank_name} maxLength={80} onChange={setField('bank_name')}/></Field>
+      <Field label="Branch" optional><input name="branch" value={bank.branch} maxLength={80} onChange={setField('branch')}/></Field>
+      <Field label="Account name"><input name="account_name" value={bank.account_name} maxLength={100} onChange={setField('account_name')}/></Field>
+      <Field label="Account number"><input name="account_number" value={bank.account_number} maxLength={30} inputMode="numeric" onChange={setField('account_number')}/></Field></div>}
+    {dirty&&state!=='saving'&&<p className="tk-line is-warn" role="status">{t('Not saved yet. Press Save payment options. Save prices does not save these.')}</p>}
     <div className="tk-bar"><button type="button" className="ui-button ui-button-primary" disabled={!ready||state==='saving'} onClick={save}>{state==='saving'?t('Saving…'):t('Save payment options')}</button></div>
     <span className="tk-cash-status" role={state==='error'?'alert':'status'} aria-live="polite">{!ready?t('Save this service and its prices first.'):state==='error'?<span className="is-error">{message}</span>:''}</span>
     {state==='saved'&&<p className="notice success" role="status">{t('Payment setting saved.')}</p>}</div>

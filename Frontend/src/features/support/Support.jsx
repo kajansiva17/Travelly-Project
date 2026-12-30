@@ -93,7 +93,7 @@ export default function Support({ admin = false }) {
   const [selected, setSelected] = useState(null)
   const [composing, setComposing] = useState(false)
   const [filter, setFilter] = useState('ALL')
-  const [form, setForm] = useState({ category: 'OTHER', subject: '', message: '' })
+  const [form, setForm] = useState({ message: '' })
   const [busy, setBusy] = useState(false)
   const path = admin ? '/admin/support/tickets' : '/me/support/tickets'
   const load = useCallback(() => api(path, { cache: 'no-store' }).then(result => { setItems(result.items); setError(null) }).catch(setError), [path])
@@ -108,8 +108,10 @@ export default function Support({ admin = false }) {
     event.preventDefault()
     setBusy(true); setError(null)
     try {
-      const made = await api('/support/tickets', { method: 'POST', body: JSON.stringify({ role, category: form.category, subject: form.subject.trim(), message: form.message.trim() }) })
-      setForm({ category: 'OTHER', subject: '', message: '' }); setComposing(false); setSelected(made.id); await load()
+      // One box only: the first line (up to 60 letters) becomes the ticket's subject so the Admin's inbox stays readable.
+      const message = form.message.trim(), first = message.split('\n')[0].trim(), subject = first.length > 60 ? first.slice(0, 59).trimEnd() + '…' : first
+      const made = await api('/support/tickets', { method: 'POST', body: JSON.stringify({ role, category: 'OTHER', subject, message }) })
+      setForm({ message: '' }); setComposing(false); setSelected(made.id); await load()
     } catch (failure) { setError(failure) }
     finally { setBusy(false) }
   }
@@ -118,23 +120,15 @@ export default function Support({ admin = false }) {
   const fieldMsg = fieldErrorMap(error)
   const set = name => event => setForm(current => ({ ...current, [name]: event.target.value }))
   return <><Header/><FlowShell heading={admin ? t('Support inbox') : t('Support')} title={admin ? t('Messages from people who need help') : t('Talk to the Travelly team')} icon="help"
-    info={admin ? t('Open a ticket to read it and reply. People get a notification when you reply.') : t('Open a ticket and chat with our team. We reply here, and you also get a notification.')}>
+    info={admin ? t('Open a ticket to read it and reply. People get a notification when you reply.') : t('Write to our team. We reply here, and you also get a notification.')}>
     {selected ? <Thread id={selected} admin={admin} onBack={() => { setSelected(null); load() }} onChanged={load}/>
       : composing ? <div className="flow-wizard-form su-pane"><form className="bc-card su-form" onSubmit={create}>
         <ErrorNotice error={error}/>
-        <div className="su-pair">
-          <FormField label={t('Category')}>
-            {({ id }) => <select id={id} value={form.category} onChange={set('category')}>{CATEGORIES.map(([code, name]) => <option key={code} value={code}>{t(name)}</option>)}</select>}
-          </FormField>
-          <FormField label={t('Subject')} error={fieldMsg.subject}>
-            {({ id }) => <Input id={id} maxLength={120} value={form.subject} onChange={set('subject')}/>}
-          </FormField>
-        </div>
         <FormField label={t('Message')} error={fieldMsg.message}>
-          {({ id }) => <textarea id={id} rows={4} maxLength={2000} value={form.message} onChange={set('message')} placeholder={t('Type your message')}/>}
+          {({ id }) => <textarea id={id} rows={5} maxLength={2000} value={form.message} onChange={set('message')} placeholder={t('Type your message')}/>}
         </FormField>
         <div className="su-actions">
-          <Button type="submit" disabled={busy || !form.subject.trim() || !form.message.trim()}>{busy ? t('Creating…') : t('Create ticket')}</Button>
+          <Button type="submit" disabled={busy || !form.message.trim()}>{busy ? t('Sending…') : t('Send')}</Button>
           <Button type="button" variant="secondary" onClick={() => setComposing(false)}>{t('Cancel')}</Button>
         </div>
       </form></div>
@@ -142,12 +136,12 @@ export default function Support({ admin = false }) {
           <ErrorNotice error={error}/>
           {!admin && <section className="bc-card su-hero">
             <span className="su-hero-icon"><Icon name="help" size={26}/></span>
-            <div className="bc-body"><strong className="bc-name">{t('Talk to the Travelly team')}</strong><span className="bc-sub">{t('Open a ticket and chat with our team. We reply here, and you also get a notification.')}</span></div>
-            <div className="bc-side"><Button onClick={() => setComposing(true)}>{t('New ticket')}</Button></div>
+            <div className="bc-body"><strong className="bc-name">{t('Talk to the Travelly team')}</strong><span className="bc-sub">{t('Write to our team. We reply here, and you also get a notification.')}</span></div>
+            <div className="bc-side"><Button onClick={() => setComposing(true)}>{t('New message')}</Button></div>
           </section>}
           {items === null && !error && <p role="status">{t('Loading…')}</p>}
           {items && <div className="bk-groups" role="tablist">{[['ALL', 'All'], ...Object.entries(STATUS)].map(([code, name]) => <Chip key={code} selected={filter === code} onClick={() => setFilter(code)}>{t(name)} ({code === 'ALL' ? items.length : items.filter(i => i.status === code).length})</Chip>)}</div>}
-          {items && !items.length && <p className="flow-note" role="status">{admin ? t('No tickets yet.') : t('No tickets yet. Start a new one if you need help.')}</p>}
+          {items && !items.length && <p className="flow-note" role="status">{admin ? t('No tickets yet.') : t('No messages yet. Write to us if you need help.')}</p>}
           {items && items.length > 0 && <div className="bk-list su-list">{items.filter(i => filter === 'ALL' || i.status === filter).map(item => <button type="button" key={item.id} className={'bc-card su-card is-' + item.status.toLowerCase()} onClick={() => setSelected(item.id)}>
             <Thumb icon={CATEGORY_ICON[item.category] || 'help'} round size={48}/>
             <div className="bc-body">

@@ -338,7 +338,6 @@ export default function App() {
             <Route path="/admin/social-reviews" element={<AdminSocialPosts/>}/>
             <Route path="/admin/road-alerts" element={<AdminRoadAlerts/>}/>
             <Route path="/admin/reports" element={<AdminReport/>}/>
-            <Route path="/admin/manual-fulfilment" element={<AdminWorkflowPage kind="manual"/>}/>
             <Route path="/admin/support" element={<Support admin/>}/>
             <Route path="/admin/reviews" element={<AdminReviews/>}/>
             <Route path="/admin/settings" element={<WorkspaceSettings/>}/>

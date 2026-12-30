@@ -1,5 +1,6 @@
 import { t } from '../i18n/language.js'
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '../services/api'
 import { ErrorNotice } from './components'
 import {codeLabel} from '../i18n/codeLabels.js'
@@ -23,7 +24,8 @@ export default function PrivateDocumentPreview({ document, onClose, onDenied }) 
     }).catch(err => { if (!cancelled) { setError(err); if ([401, 403].includes(err.status)) onDenied?.(err) } })
     return () => { cancelled = true; if (url) URL.revokeObjectURL(url) }
   }, [document.id, onDenied])
-  return <div className="pdp-overlay" role="dialog" aria-modal="true" aria-label={t("Private document preview")} onClick={event => { if (event.target === event.currentTarget) onClose() }}>
+  // Drawn on <body>: inside the page panels (they blur/transform), a fixed overlay is cut to the panel and scrolls inside it.
+  return createPortal(<div className="pdp-overlay" role="dialog" aria-modal="true" aria-label={t("Private document preview")} onClick={event => { if (event.target === event.currentTarget) onClose() }}>
   <section className="pdp-sheet review-preview">
     <div className="review-panel-heading"><h3>{codeLabel(document.document_type)}</h3><button type="button" className="button outline" autoFocus onClick={onClose}>{t("Close preview")}</button></div>
     <ErrorNotice error={error}/>
@@ -31,5 +33,5 @@ export default function PrivateDocumentPreview({ document, onClose, onDenied }) 
     {blob && (blob.type === 'application/pdf' ? <iframe src={blob.url} title={t("Private PDF evidence")}/> : <img src={blob.url} alt={t("Private application evidence")}/>)}
     <p>{t("Private evidence. Access is checked on every fetch.")}</p>
   </section>
-  </div>
+  </div>, window.document.body)
 }

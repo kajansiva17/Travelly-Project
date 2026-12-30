@@ -30,6 +30,7 @@ from app.schemas import MIN_PASSWORD_LENGTH, password_requirements
 from app.api.routers.auth_extension import router as auth_extension_router
 from app.services.auth_services import AuthState, Mailer, GoogleIdentity
 from app.api.routers.review_api import router as review_router
+from app.api.routers.applicant_message_api import router as applicant_message_router
 from app.services.review_audit import AuditJournal
 from app.services.private_documents import PrivateDocuments, MAX_MULTIPART
 from app.core.private_infrastructure import file_lock
@@ -259,6 +260,7 @@ def create_app(settings=None, engine=None, store=None):
     app.include_router(router)
     app.include_router(auth_extension_router)
     app.include_router(review_router)
+    app.include_router(applicant_message_router)
     app.include_router(rate_router)
     app.include_router(hire_router)
     app.include_router(rental_router)

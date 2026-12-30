@@ -296,10 +296,13 @@ def trip_summary(trip):
                        'attempts_left': max(0, MAX_ATTEMPTS - (trip.pickup_failed_attempts or 0))}}
 
 
-def notify(db, booking, title, body, driver_id=None):
+def notify(db, booking, title, body, driver_id=None, passenger_text=None):
+    """Tell everyone on the booking. passenger_text=(title, body) gives the Passenger their own wording when the text is written for the Owner."""
     for uid in sorted({booking.passenger_user_id, booking.owner_user_id, driver_id} - {None}, key=str):
+        mine = passenger_text if passenger_text and uid == booking.passenger_user_id and uid != booking.owner_user_id else (title, body)
         db.add(Notification(recipient_user_id=uid, booking_id=booking.id, notification_type='RECONFIRMATION', channel='IN_APP',
-            title=title, body=body, action_required=True, action_payload={'booking_id': str(booking.id)}, status='QUEUED'))
+            title=mine[0], body=mine[1], action_required=True, status='QUEUED',
+            action_payload={'booking_id': str(booking.id), **({'audience': 'PASSENGER'} if uid == booking.passenger_user_id and uid != booking.owner_user_id else {})}))
 
 
 def audited(request, db, user, row, previous, reason):

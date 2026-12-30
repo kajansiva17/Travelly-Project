@@ -449,7 +449,8 @@ def request_hire(body: HireRequest, request: Request, user=Depends(current), db:
             pending_change=({'kind': 'LOCATION_CONFIRMATION_REQUIRED', 'code': feasibility['code'],
                 'message': feasibility['message']} if feasibility['status'] == 'CONFIRMATION_REQUIRED'
                 else {'kind': 'QUOTE', 'quote': snapshot} if snapshot else {}))
-        db.add(row); db.flush(); notify(db, row, 'Private-hire request', 'A Passenger requested this itinerary. Any quote saves reusable route rates.')
+        db.add(row); db.flush(); notify(db, row, 'Private-hire request', 'A Passenger requested this itinerary. Any quote saves reusable route rates.',
+            passenger_text=('Request sent', 'Your request was sent to the Owner. We will tell you when the Owner replies.'))
         request.app.state.audit.commit(db, actor=user.id, target={'resource': 'bookings', 'id': str(row.id)}, previous_status=None,
             new_status='REQUESTED', previous_version=0, new_version=1, full_reason=None, previous_decision_evidence={}, trace_id=request.state.trace_id)
     return booking_summary(row)

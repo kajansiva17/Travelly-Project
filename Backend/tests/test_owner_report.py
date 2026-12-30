@@ -10,11 +10,25 @@ from test_ticket_holds import person, api
 THIS_MONTH = datetime.now(ZoneInfo('Asia/Colombo')).strftime('%Y-%m')
 
 
-def test_owner_gets_the_month_as_json_and_pdf(client, running):
-    c = running.ctx
-    done = client.post(f"/api/v1/trips/{running.trip['id']}/complete", headers=bearer(c.owner),
+def finish_this_month(client, running):
+    """Complete the running trip and date it to now. The fixture's clock sits at the booking's start, which is a few days ahead and
+    so falls in NEXT month near a month end (a future month cannot be reported on)."""
+    from datetime import timedelta, timezone
+    from uuid import UUID
+    from app.models.hire_models import Trip
+    done = client.post(f"/api/v1/trips/{running.trip['id']}/complete", headers=bearer(running.ctx.owner),
                        json={'expected_version': running.trip['version'], 'end_odometer_km': '1300.5'})
     assert done.status_code == 200, done.text
+    now = datetime.now(timezone.utc)
+    with client.app.state.sessions() as db:
+        trip = db.get(Trip, UUID(running.trip['id']))
+        trip.actual_start_at, trip.actual_end_at = now - timedelta(hours=2), now - timedelta(hours=1)
+        db.commit()
+
+
+def test_owner_gets_the_month_as_json_and_pdf(client, running):
+    c = running.ctx
+    finish_this_month(client, running)
     report = client.get(f'/api/v1/owners/me/reports/monthly/{THIS_MONTH}', headers=bearer(c.owner))
     assert report.status_code == 200, report.text
     data = report.json()
@@ -64,9 +78,7 @@ def test_expenses_make_a_loss_when_nothing_was_earned(client, fleet):
 
 def test_admin_gets_the_whole_platform_month(client, running):
     c = running.ctx
-    done = client.post(f"/api/v1/trips/{running.trip['id']}/complete", headers=bearer(c.owner),
-                       json={'expected_version': running.trip['version'], 'end_odometer_km': '1300.5'})
-    assert done.status_code == 200, done.text
+    finish_this_month(client, running)
     boss = person(client, 'ADMIN')
     data = api(client, boss, 'get', f'/admin/reports/monthly/{THIS_MONTH}').json()
     assert data['summary']['completed_trips'] >= 1 and data['summary']['private_hire_bookings'] >= 1

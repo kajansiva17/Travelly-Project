@@ -16,7 +16,7 @@ from app.api.routers.api import current, require_role
 from app.api.routers.review_api import admin, is_admin
 from app.core.errors import ApiError
 from app.dependencies.database import get_db
-from app.models import User
+from app.models import User, UserRole
 from app.models.hire_models import Booking, Notification, Trip
 from app.models.support_models import SupportMessage, SupportTicket
 
@@ -39,6 +39,14 @@ class Say(BaseModel):
 
 class SetStatus(BaseModel):
     status: Literal['IN_PROGRESS', 'RESOLVED', 'CLOSED']
+
+
+def tell_admins(db, ticket, title):
+    """Every approved Admin gets a bell notification, so a new support message is not missed while they work elsewhere."""
+    for uid in db.scalars(select(UserRole.user_id).where(UserRole.role_code == 'ADMIN', UserRole.approval_status == 'APPROVED').order_by(UserRole.user_id)).all():
+        if uid == ticket.user_id: continue
+        db.add(Notification(recipient_user_id=uid, notification_type='ADMIN_ACTION', channel='IN_APP', title=title, body=ticket.subject,
+                            action_required=False, action_payload={'support_ticket_id': str(ticket.id)}, status='QUEUED'))
 
 
 def now_utc():
@@ -97,6 +105,7 @@ def open_ticket(body: NewTicket, request: Request, user=Depends(current), db: Se
     db.add(ticket)
     db.flush()
     db.add(SupportMessage(ticket_id=ticket.id, sender_user_id=user.id, from_admin=False, body=message))
+    tell_admins(db, ticket, 'New support ticket')
     db.commit()
     return ticket_out(ticket, db, last=message)
 
@@ -146,6 +155,7 @@ def say(ticket_id: UUID, body: Say, request: Request, user=Depends(current), db:
         db.add(Notification(recipient_user_id=ticket.user_id, notification_type='ADMIN_ACTION', channel='IN_APP', title='Support replied',
                             body=ticket.subject, action_required=False, action_payload={'support_ticket_id': str(ticket.id)}, status='QUEUED'))
     else:
+        if not ticket.admin_unread: tell_admins(db, ticket, 'New support message')  # once per unread stretch, not for every line typed
         ticket.admin_unread = True
         if ticket.status == 'RESOLVED':
             ticket.status = 'OPEN'
